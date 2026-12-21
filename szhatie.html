@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Сжатие моделей для конструктора</title>
+<link rel="icon" href="data:,">
 <style>
 :root{--red:#ad383c;--bg:#f6f3ee;--line:#ddd3c4;--ink:#2a2622}
 *{box-sizing:border-box}
@@ -27,31 +28,36 @@ select{font:inherit;padding:7px 9px;border-radius:8px;border:1px solid var(--lin
 .bar i{display:block;height:100%;width:0;background:var(--red);transition:width .3s}
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;font-size:13px;color:#5d554e}
 .stats b{display:block;font-size:17px;color:var(--ink)}
-#log{height:220px;overflow:auto;background:#1f1c19;color:#e9e2d8;font:12px/1.5 Consolas,monospace;border-radius:8px;padding:8px 10px;white-space:pre-wrap;margin-top:10px}
-#log .e{color:#ff9d8f}#log .ok{color:#a8e0a0}
+#log{height:240px;overflow:auto;background:#1f1c19;color:#e9e2d8;font:12px/1.5 Consolas,monospace;border-radius:8px;padding:8px 10px;white-space:pre-wrap;margin-top:10px}
+#log .e{color:#ff9d8f}#log .ok{color:#a8e0a0}#log .w{color:#ffd27a}
 .note{font-size:13px;color:#6b625a;margin:8px 0 0}
 #unsup{display:none;background:#fde8e6;border-color:#f3b8b1}
+#warn{display:none;background:#fff4e0;border:1px solid #f0c98a;border-radius:8px;padding:10px 12px;margin-top:10px;font-size:14px}
+.safe{background:#eef6ec;border-color:#bfdcb8;font-size:14px}
 </style>
 </head>
 <body>
 <main>
 <h1>Сжатие моделей для конструктора</h1>
-<p class="sub">Программа только <b>читает</b> файлы на этом компьютере и складывает сжатые копии в выбранную папку (например, на флешку). Исходные файлы не изменяются, не перемещаются и не удаляются.</p>
+<p class="sub">Программа только <b>читает</b> папку с моделями и складывает сжатые копии в другую папку (например, на флешку).</p>
+
+<div class="card safe">🔒 <b>Папка с моделями не меняется.</b> Браузер открывает её только для просмотра: записать, переименовать, заменить или удалить в ней что-либо невозможно. Дополнительно программа сама проверяет перед каждой записью, что пишет не туда, и остановится при малейшем сомнении.</div>
 
 <div class="card" id="unsup"><b>Этот браузер не подходит.</b> Откройте файл в Google Chrome или Microsoft Edge (версии 2021 года и новее).</div>
 
 <div class="card step"><div class="num">1</div><div style="flex:1">
-<h2>Папка с моделями</h2>
-<p>Выберите папку, где лежат модели (STL, ART и т.д.). Браузер спросит разрешение только на просмотр — изменить в ней что-либо программа не может.</p>
+<h2>Папка с моделями (откуда брать)</h2>
+<p>Выберите папку, где лежат модели. Браузер спросит разрешение <b>на просмотр</b> — нажмите «Просмотреть файлы» / «Разрешить».</p>
 <button id="bSrc">Выбрать папку с моделями</button>
 <div class="chosen" id="cSrc"></div>
 </div></div>
 
 <div class="card step"><div class="num">2</div><div style="flex:1">
-<h2>Куда сохранить</h2>
-<p>Выберите флешку или папку на ней. Внутри будет создана папка <b>сжатые_модели</b>.</p>
-<button id="bOut">Выбрать флешку</button>
+<h2>Куда сохранить (ваша флешка)</h2>
+<p>Выберите <b>свою</b> флешку или пустую папку на ней. Внутри будет создана папка <b>сжатые_модели</b>. Браузер спросит разрешение на изменение — это только для вашей флешки.</p>
+<button id="bOut">Выбрать свою флешку</button>
 <div class="chosen" id="cOut"></div>
+<div id="warn"></div>
 </div></div>
 
 <div class="card step"><div class="num">3</div><div style="flex:1">
@@ -60,8 +66,8 @@ select{font:inherit;padding:7px 9px;border-radius:8px;border:1px solid var(--lin
 <label>Детализация STL:
 <select id="qual">
 <option value="1024">обычная (1024 px, ~0,5–1 МБ на модель)</option>
-<option value="2048" selected>высокая (2048 px, ~2–3 МБ)</option>
-<option value="4096">максимальная (4096 px, ~6–10 МБ)</option>
+<option value="2048" selected>высокая (2048 px, ~1–3 МБ)</option>
+<option value="4096">максимальная (4096 px, ~4–10 МБ)</option>
 </select></label>
 </div>
 <div class="row" style="margin-top:12px">
@@ -72,214 +78,270 @@ select{font:inherit;padding:7px 9px;border-radius:8px;border:1px solid var(--lin
 <div class="stats">
 <div><b id="sFiles">—</b>файлов обработано</div>
 <div><b id="sGB">—</b>прочитано</div>
-<div><b id="sOut">—</b>записано на флешку</div>
+<div><b id="sOut">—</b>записано</div>
 <div><b id="sEta">—</b>осталось примерно</div>
 </div>
 <div id="log"></div>
-<p class="note">Можно остановить и запустить снова: уже сделанные файлы пропускаются. Компьютер не должен уходить в сон — пока идёт работа, вкладку не закрывайте.</p>
+<p class="note">Можно поставить на паузу или закрыть и запустить снова: сделанное повторно не обрабатывается. Держите эту вкладку открытой, компьютер не должен уходить в сон.</p>
 </div></div>
 </main>
 
 <script>
 'use strict';
-// ---------- helpers ----------
+// ================= helpers =================
 const $ = id => document.getElementById(id);
 const OUT_NAME = 'сжатые_модели';
-const MAXREAD = 2.5e9;               // larger files are only listed
-let SRC = null, OUTROOT = null, OUT = null, running = false, paused = false, stopReq = false;
+const LIM = {art: 1.5e9, asciiStl: 6e8, img: 2e8, doc: 3e7, stlMem: 8e8};
+let SRC = null, OUTROOT = null, OUT = null, running = false, paused = false, warnOk = false;
+let BYTES_OUT = 0;
 const fmtB = n => n >= 1e9 ? (n/1e9).toFixed(1).replace('.', ',') + ' ГБ' : n >= 1e6 ? (n/1e6).toFixed(1).replace('.', ',') + ' МБ' : Math.round(n/1e3) + ' КБ';
 const fmtT = s => { s = Math.max(0, Math.round(s)); const h = Math.floor(s/3600), m = Math.floor(s%3600/60); return h ? h + ' ч ' + m + ' мин' : m ? m + ' мин' : s + ' с'; };
-function log(t, cls){ const d = document.createElement('div'); if (cls) d.className = cls; d.textContent = t; const L = $('log'); L.appendChild(d); while (L.childNodes.length > 400) L.removeChild(L.firstChild); L.scrollTop = L.scrollHeight; }
+function log(t, cls){ const d = document.createElement('div'); if (cls) d.className = cls; d.textContent = t; const L = $('log'); L.appendChild(d); while (L.childNodes.length > 500) L.removeChild(L.firstChild); L.scrollTop = L.scrollHeight; }
 const extOf = n => { const i = n.lastIndexOf('.'); return i < 0 ? '' : n.slice(i+1).toLowerCase(); };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+// yield without timers (timers are throttled in background tabs)
+const MC = new MessageChannel(), MCQ = []; MC.port1.onmessage = () => { const r = MCQ.shift(); if (r) r(); };
+const yieldUI = () => new Promise(r => { MCQ.push(r); MC.port2.postMessage(0); });
+const errMsg = e => String(e && (e.message || e.name) || e);
 
-// ---------- PNG writer (8/16-bit, gray/RGB) ----------
+// ================= SAFETY =================
+// true if `child` is `parent` itself or anything inside it
+async function within(parent, child){
+  if (!parent || !child) return false;
+  try { if (await parent.isSameEntry(child)) return true; } catch (e){}
+  try { return (await parent.resolve(child)) !== null; } catch (e){ return false; }
+}
+class Fatal extends Error {}
+// every write in this program goes through here
+async function safeWrite(dir, name, blob){
+  if (!OUT || !SRC) throw new Fatal('нет папок');
+  if (await within(SRC, dir)) throw new Fatal('ЗАЩИТА: попытка записи в папку с моделями. Работа остановлена.');
+  if (!(await within(OUT, dir))) throw new Fatal('ЗАЩИТА: попытка записи вне папки «' + OUT_NAME + '». Работа остановлена.');
+  if (/[\\/]/.test(name) || name === '' || name === '.' || name === '..') throw new Error('недопустимое имя файла');
+  const fh = await dir.getFileHandle(name, {create: true}), w = await fh.createWritable();
+  try { await w.write(blob); await w.close(); } catch (e){ try { await w.abort(); } catch (_){ } throw e; }
+}
+async function safeSubdir(dir, name){
+  if (await within(SRC, dir)) throw new Fatal('ЗАЩИТА: попытка создать папку внутри папки с моделями. Работа остановлена.');
+  if (!(await within(OUT, dir))) throw new Fatal('ЗАЩИТА: попытка создать папку вне «' + OUT_NAME + '». Работа остановлена.');
+  return dir.getDirectoryHandle(name, {create: true});
+}
+
+// ================= PNG writer =================
 const CRCT = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++){ let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
 function crc32(parts){ let c = 0xFFFFFFFF; for (const u of parts) for (let i = 0; i < u.length; i++) c = CRCT[(c ^ u[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
 function u32(v){ const a = new Uint8Array(4); new DataView(a.buffer).setUint32(0, v); return a; }
 function chunk(type, data){ const t = new TextEncoder().encode(type); return [u32(data.length), t, data, u32(crc32([t, data]))]; }
 async function zlib(u8){ const s = new Blob([u8]).stream().pipeThrough(new CompressionStream('deflate')); return new Uint8Array(await new Response(s).arrayBuffer()); }
-// raw: Uint8Array of packed rows (16-bit values big-endian). ctype 0=gray 2=rgb
 async function makePNG(W, H, depth, ctype, raw){
   const bpp = (depth/8) * (ctype === 2 ? 3 : 1), rl = W*bpp, f = new Uint8Array(H*(rl+1));
   for (let y = 0; y < H; y++){
-    const o = y*(rl+1), r = y*rl; f[o] = 1;               // Sub filter
+    const o = y*(rl+1), r = y*rl; f[o] = 1;
     for (let i = 0; i < rl; i++) f[o+1+i] = (raw[r+i] - (i >= bpp ? raw[r+i-bpp] : 0)) & 255;
   }
   const ih = new Uint8Array(13), dv = new DataView(ih.buffer);
   dv.setUint32(0, W); dv.setUint32(4, H); ih[8] = depth; ih[9] = ctype;
-  const parts = [new Uint8Array([137,80,78,71,13,10,26,10]), ...chunk('IHDR', ih), ...chunk('IDAT', await zlib(f)), ...chunk('IEND', new Uint8Array(0))];
-  return new Blob(parts, {type:'image/png'});
+  return new Blob([new Uint8Array([137,80,78,71,13,10,26,10]), ...chunk('IHDR', ih), ...chunk('IDAT', await zlib(f)), ...chunk('IEND', new Uint8Array(0))], {type: 'image/png'});
 }
+const toJPG = c => new Promise((res, rej) => c.toBlob(b => b ? res(b) : rej(new Error('не удалось сохранить картинку')), 'image/jpeg', 0.85));
 
-// ---------- shaded preview (JPEG) from height grid ----------
 async function shadedJPG(Z, W, H, has, mmPerPx, maxSide){
   const s = Math.min(1, maxSide / Math.max(W, H)), w = Math.max(1, Math.round(W*s)), h = Math.max(1, Math.round(H*s));
-  const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); const im = g.createImageData(w, h);
-  const L = [-0.45, 0.55, 0.7], ln = Math.hypot(...L);
+  const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'), im = g.createImageData(w, h);
+  const L = [-0.45, 0.55, 0.7], ln = Math.hypot(...L), st = Math.max(1, Math.round(1/s));
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++){
-    const X = Math.min(W-2, Math.max(1, Math.floor(x/s))), Y = Math.min(H-2, Math.max(1, Math.floor(y/s))), i = Y*W+X, o = (y*w+x)*4;
-    if (!has[i]){ im.data[o] = im.data[o+1] = im.data[o+2] = 235; im.data[o+3] = 255; continue; }
-    const st = Math.max(1, Math.round(1/s));
-    const zx = (Z[Math.min(W-1, X+st) + Y*W] - Z[Math.max(0, X-st) + Y*W]) / (2*st*mmPerPx);
-    const zy = (Z[X + Math.max(0, Y-st)*W] - Z[X + Math.min(H-1, Y+st)*W]) / (2*st*mmPerPx);
-    const nl = Math.hypot(zx, zy, 1), d = Math.max(0, (-zx*L[0] - zy*L[1] + L[2]) / (nl*ln));
-    const v = 40 + 200*d; im.data[o] = v; im.data[o+1] = v*0.97; im.data[o+2] = v*0.93; im.data[o+3] = 255;
+    const X = Math.min(W-1, Math.floor(x/s)), Y = Math.min(H-1, Math.floor(y/s)), i = Y*W + X, o = (y*w + x)*4;
+    im.data[o+3] = 255;
+    if (!has[i]){ im.data[o] = im.data[o+1] = im.data[o+2] = 235; continue; }
+    const xa = Math.max(0, X-st), xb = Math.min(W-1, X+st), ya = Math.max(0, Y-st), yb = Math.min(H-1, Y+st);
+    const za = has[Y*W+xa] ? Z[Y*W+xa] : Z[i], zb = has[Y*W+xb] ? Z[Y*W+xb] : Z[i], zc = has[ya*W+X] ? Z[ya*W+X] : Z[i], zd = has[yb*W+X] ? Z[yb*W+X] : Z[i];
+    const zx = (zb - za) / (Math.max(1, xb-xa)*mmPerPx), zy = (zc - zd) / (Math.max(1, yb-ya)*mmPerPx);
+    const d = Math.max(0, (-zx*L[0] - zy*L[1] + L[2]) / (Math.hypot(zx, zy, 1)*ln)), v = 40 + 200*d;
+    im.data[o] = v; im.data[o+1] = v*0.97; im.data[o+2] = v*0.93;
   }
   g.putImageData(im, 0, 0);
-  return await new Promise(r => c.toBlob(r, 'image/jpeg', 0.85));
+  return toJPG(c);
 }
 
-// ---------- STL ----------
-function parseSTL(buf){
-  const u = new Uint8Array(buf), dv = new DataView(buf);
-  const head = new TextDecoder('latin1').decode(u.subarray(0, Math.min(u.length, 1024)));
-  let bin = true;
-  if (/^\s*solid/i.test(head) && /facet|vertex/i.test(head)) bin = false;
-  if (u.length >= 84 && dv.getUint32(80, true)*50 + 84 === u.length) bin = true;
+// ================= STL (streamed, any size) =================
+async function stlReader(file){
+  const size = file.size;
+  if (size < 84) throw new Error('файл STL пустой или обрезан');
+  const head = new Uint8Array(await file.slice(0, Math.min(size, 1024)).arrayBuffer());
+  const htxt = new TextDecoder('latin1').decode(head), n80 = new DataView(head.buffer).getUint32(80, true);
+  let bin = !(/^\s*solid/i.test(htxt) && /facet|vertex/i.test(htxt));
+  if (n80*50 + 84 === size) bin = true;
   if (bin){
-    const n = Math.floor((u.length - 84) / 50), V = new Float32Array(n*9);
-    for (let t = 0; t < n; t++){ const o = 84 + 50*t + 12; for (let k = 0; k < 9; k++) V[t*9+k] = dv.getFloat32(o + 4*k, true); }
-    return V;
+    const T = Math.floor((size - 84) / 50); if (!T) throw new Error('в STL нет треугольников');
+    const CH = 200000, mem = size <= LIM.stlMem ? await file.arrayBuffer() : null;
+    return {T, ascii: false, async each(cb){
+      for (let t0 = 0; t0 < T; t0 += CH){
+        const n = Math.min(CH, T - t0), a = 84 + 50*t0, b = a + 50*n;
+        const buf = mem ? mem : await file.slice(a, b).arrayBuffer(), base = mem ? a : 0, dv = new DataView(buf), V = new Float32Array(n*9);
+        for (let t = 0; t < n; t++){ const o = base + 50*t + 12; for (let k = 0; k < 9; k++) V[t*9+k] = dv.getFloat32(o + 4*k, true); }
+        cb(V, n); await yieldUI();
+      }
+    }};
   }
-  const txt = new TextDecoder('latin1').decode(u), re = /vertex\s+(\S+)\s+(\S+)\s+(\S+)/g, a = []; let m;
+  if (size > LIM.asciiStl) throw new Error('текстовый STL больше 600 МБ — пропущен');
+  const txt = await file.text(), re = /vertex\s+(\S+)\s+(\S+)\s+(\S+)/g, a = []; let m;
   while ((m = re.exec(txt))) a.push(+m[1], +m[2], +m[3]);
-  return new Float32Array(a.length - a.length % 9 ? a.slice(0, a.length - a.length % 9) : a);
+  const T = Math.floor(a.length / 9); if (!T) throw new Error('в STL нет треугольников');
+  const V = new Float32Array(a.slice(0, T*9));
+  return {T, ascii: true, async each(cb){ cb(V, T); }};
 }
-async function doSTL(buf, N){
-  const V = parseSTL(buf), T = V.length / 9;
-  if (!T) throw new Error('пустой STL');
-  const mn = [Infinity, Infinity, Infinity], mx = [-Infinity, -Infinity, -Infinity];
-  for (let i = 0; i < V.length; i++){ const a = i % 3, v = V[i]; if (v < mn[a]) mn[a] = v; if (v > mx[a]) mx[a] = v; }
+const fin = v => v === v && v < 1e7 && v > -1e7;
+async function doSTL(file, N){
+  const R = await stlReader(file);
+  const mn = [Infinity, Infinity, Infinity], mx = [-Infinity, -Infinity, -Infinity]; let bad = 0;
+  await R.each((V, n) => { for (let t = 0; t < n; t++){ const b = t*9; let ok = true; for (let k = 0; k < 9; k++) if (!fin(V[b+k])){ ok = false; break; } if (!ok){ bad++; continue; } for (let k = 0; k < 9; k++){ const a = k % 3, v = V[b+k]; if (v < mn[a]) mn[a] = v; if (v > mx[a]) mx[a] = v; } } });
+  if (!(mx[0] >= mn[0]) || bad > R.T*0.05) throw new Error('файл не похож на STL (повреждён)');
   const ext = [mx[0]-mn[0], mx[1]-mn[1], mx[2]-mn[2]];
-  const c = ext.indexOf(Math.min(...ext)), ax = c === 0 ? 1 : 0, ay = c === 2 ? 1 : 2;  // depth = thinnest axis
+  const c = ext.indexOf(Math.min(...ext)), ax = c === 0 ? 1 : 0, ay = c === 2 ? 1 : 2;
   const mmpx = Math.max(ext[ax], ext[ay]) / (N - 1);
+  if (!(mmpx > 0)) throw new Error('модель плоская или нулевого размера');
   const W = Math.max(2, Math.round(ext[ax]/mmpx) + 1), H = Math.max(2, Math.round(ext[ay]/mmpx) + 1);
-  const Z = new Float32Array(W*H).fill(-Infinity);
-  for (let t = 0; t < T; t++){
-    const b = t*9;
-    const X0 = (V[b+ax]-mn[ax])/mmpx, Y0 = (mx[ay]-V[b+ay])/mmpx, Z0 = V[b+c];
-    const X1 = (V[b+3+ax]-mn[ax])/mmpx, Y1 = (mx[ay]-V[b+3+ay])/mmpx, Z1 = V[b+3+c];
-    const X2 = (V[b+6+ax]-mn[ax])/mmpx, Y2 = (mx[ay]-V[b+6+ay])/mmpx, Z2 = V[b+6+c];
-    const d = (X1-X0)*(Y2-Y0) - (X2-X0)*(Y1-Y0); if (Math.abs(d) < 1e-12) continue;
-    let x0 = Math.floor(Math.min(X0, X1, X2)), x1 = Math.ceil(Math.max(X0, X1, X2)), y0 = Math.floor(Math.min(Y0, Y1, Y2)), y1 = Math.ceil(Math.max(Y0, Y1, Y2));
-    if (x0 < 0) x0 = 0; if (y0 < 0) y0 = 0; if (x1 > W-1) x1 = W-1; if (y1 > H-1) y1 = H-1;
-    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++){
-      const l1 = ((X1-x)*(Y2-y) - (X2-x)*(Y1-y)) / d, l2 = ((X2-x)*(Y0-y) - (X0-x)*(Y2-y)) / d, l3 = 1 - l1 - l2;
-      if (l1 < -1e-4 || l2 < -1e-4 || l3 < -1e-4) continue;
-      const z = l1*Z0 + l2*Z1 + l3*Z2, i = y*W + x; if (z > Z[i]) Z[i] = z;
+  const ZT = new Float32Array(W*H).fill(-Infinity), ZB = new Float32Array(W*H).fill(Infinity);
+  await R.each((V, n) => {
+    for (let t = 0; t < n; t++){
+      const b = t*9; let ok = true; for (let k = 0; k < 9; k++) if (!fin(V[b+k])){ ok = false; break; } if (!ok) continue;
+      const X0 = (V[b+ax]-mn[ax])/mmpx, Y0 = (mx[ay]-V[b+ay])/mmpx, Z0 = V[b+c];
+      const X1 = (V[b+3+ax]-mn[ax])/mmpx, Y1 = (mx[ay]-V[b+3+ay])/mmpx, Z1 = V[b+3+c];
+      const X2 = (V[b+6+ax]-mn[ax])/mmpx, Y2 = (mx[ay]-V[b+6+ay])/mmpx, Z2 = V[b+6+c];
+      const d = (X1-X0)*(Y2-Y0) - (X2-X0)*(Y1-Y0); if (Math.abs(d) < 1e-12) continue;
+      let x0 = Math.floor(Math.min(X0, X1, X2)), x1 = Math.ceil(Math.max(X0, X1, X2)), y0 = Math.floor(Math.min(Y0, Y1, Y2)), y1 = Math.ceil(Math.max(Y0, Y1, Y2));
+      if (x0 < 0) x0 = 0; if (y0 < 0) y0 = 0; if (x1 > W-1) x1 = W-1; if (y1 > H-1) y1 = H-1;
+      for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++){
+        const l1 = ((X1-x)*(Y2-y) - (X2-x)*(Y1-y)) / d, l2 = ((X2-x)*(Y0-y) - (X0-x)*(Y2-y)) / d, l3 = 1 - l1 - l2;
+        if (l1 < -1e-4 || l2 < -1e-4 || l3 < -1e-4) continue;
+        const z = l1*Z0 + l2*Z1 + l3*Z2, i = y*W + x; if (z > ZT[i]) ZT[i] = z; if (z < ZB[i]) ZB[i] = z;
+      }
     }
-  }
-  const has = new Uint8Array(W*H); let lo = Infinity, hi = -Infinity, cnt = 0;
-  for (let i = 0; i < Z.length; i++) if (Z[i] > -Infinity){ has[i] = 1; cnt++; if (Z[i] < lo) lo = Z[i]; if (Z[i] > hi) hi = Z[i]; }
+  });
+  // which side has the carving: compare surface detail of front and back
+  const has = new Uint8Array(W*H); let cnt = 0;
+  for (let i = 0; i < ZT.length; i++) if (ZT[i] > -Infinity){ has[i] = 1; cnt++; }
   if (!cnt) throw new Error('не удалось построить карту высот');
+  let eT = 0, eB = 0;
+  for (let y = 0; y < H; y++) for (let x = 0; x + 1 < W; x++){ const i = y*W + x; if (has[i] && has[i+1]){ eT += Math.abs(ZT[i] - ZT[i+1]); eB += Math.abs(ZB[i] - ZB[i+1]); } }
+  const back = eB > eT*1.15, Z = new Float32Array(W*H);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++){ const i = y*W + x; if (back){ const j = y*W + (W-1-x); Z[i] = -ZB[j]; } else Z[i] = ZT[i]; }
+  const has2 = back ? new Uint8Array(W*H) : has;
+  if (back) for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) has2[y*W+x] = has[y*W + (W-1-x)];
+  let lo = Infinity, hi = -Infinity;
+  for (let i = 0; i < Z.length; i++) if (has2[i]){ if (Z[i] < lo) lo = Z[i]; if (Z[i] > hi) hi = Z[i]; }
   const raw = new Uint8Array(W*H*2), sc = hi > lo ? 65534/(hi-lo) : 0;
-  for (let i = 0; i < Z.length; i++){ const v = has[i] ? 1 + Math.round((Z[i]-lo)*sc) : 0; raw[2*i] = v >> 8; raw[2*i+1] = v & 255; }
-  const names = ['X', 'Y', 'Z'];
+  for (let i = 0; i < Z.length; i++){ const v = has2[i] ? 1 + Math.round((Z[i]-lo)*sc) : 0; raw[2*i] = v >> 8; raw[2*i+1] = v & 255; }
   return {
-    files: [['.vysoty.png', await makePNG(W, H, 16, 0, raw)], ['.vid.jpg', await shadedJPG(Z, W, H, has, mmpx, 700)]],
+    files: [['.vysoty.png', await makePNG(W, H, 16, 0, raw)], ['.vid.jpg', await shadedJPG(Z, W, H, has2, mmpx, 700)]],
     w: ext[ax], h: ext[ay], d: ext[c],
-    note: `${T} треуг., ${W}×${H} px, ${mmpx.toFixed(3)} мм/px, глубина по ${names[c]}, высоты 0..${(hi-lo).toFixed(2)} мм в 1..65535 (0 = пусто)`
+    note: `${R.T} треуг.${bad ? ' (' + bad + ' битых пропущено)' : ''}, ${W}×${H} px, ${mmpx.toFixed(3).replace('.', ',')} мм/px, ось глубины ${'XYZ'[c]}${back ? ', рельеф с обратной стороны (развёрнут)' : ''}, высоты 0..${(hi-lo).toFixed(2).replace('.', ',')} мм → 1..65535, 0 = пусто`
   };
 }
 
-// ---------- ArtCAM .art (OLE compound file) ----------
+// ================= ArtCAM .art (OLE) =================
 function cfbOpen(buf){
   const u = new Uint8Array(buf), dv = new DataView(buf);
-  if (dv.getUint32(0, true) !== 0xE011CFD0) throw new Error('не OLE-файл');
+  if (u.length < 1024 || dv.getUint32(0, true) !== 0xE011CFD0) throw new Error('файл ART повреждён или не ArtCAM');
   const ss = 1 << dv.getUint16(30, true), mss = 1 << dv.getUint16(32, true);
+  if (ss < 128 || ss > 65536 || mss < 16 || mss > ss) throw new Error('файл ART повреждён');
   const nfat = dv.getUint32(44, true), dirst = dv.getUint32(48, true), mcut = dv.getUint32(56, true), minifat = dv.getUint32(60, true), difat = dv.getUint32(68, true);
-  const END = 0xFFFFFFFE, FREE = 0xFFFFFFFF, sec = i => 512 + i*ss;
+  const END = 0xFFFFFFFE, FREE = 0xFFFFFFFF, sec = i => 512 + i*ss, secOK = i => sec(i) + ss <= u.length;
   const fatSecs = []; for (let i = 0; i < 109 && fatSecs.length < nfat; i++) fatSecs.push(dv.getUint32(76 + 4*i, true));
-  let di = difat, guard = 0;
-  while (di !== END && di !== FREE && fatSecs.length < nfat && guard++ < 1e6){
-    const o = sec(di), n = ss/4; for (let k = 0; k < n-1 && fatSecs.length < nfat; k++) fatSecs.push(dv.getUint32(o + 4*k, true)); di = dv.getUint32(o + 4*(n-1), true);
-  }
-  const per = ss/4, fat = new Uint32Array(fatSecs.length*per);
-  fatSecs.forEach((s, j) => { const o = sec(s); for (let k = 0; k < per; k++) fat[j*per+k] = o + 4*k + 4 <= u.length ? dv.getUint32(o + 4*k, true) : FREE; });
-  const chain = (st, size) => { const out = new Uint8Array(size); let p = 0, g = 0; while (st !== END && st !== FREE && p < size && g++ < 1e8){ const o = sec(st), n = Math.min(ss, size - p); out.set(u.subarray(o, o+n), p); p += n; st = fat[st]; } return out; };
-  const chainAll = st => { let n = 0, s = st; while (s !== END && s !== FREE && n < 1e7){ n++; s = fat[s]; } return chain(st, n*ss); };
-  const dd = chainAll(dirst), ents = [];
+  let di = difat, g = 0;
+  while (di !== END && di !== FREE && fatSecs.length < nfat && g++ < 1e5 && secOK(di)){ const o = sec(di), n = ss/4; for (let k = 0; k < n-1 && fatSecs.length < nfat; k++) fatSecs.push(dv.getUint32(o + 4*k, true)); di = dv.getUint32(o + 4*(n-1), true); }
+  const per = ss/4, fat = new Uint32Array(fatSecs.length*per).fill(FREE);
+  fatSecs.forEach((s, j) => { if (!secOK(s)) return; const o = sec(s); for (let k = 0; k < per; k++) fat[j*per+k] = dv.getUint32(o + 4*k, true); });
+  const chain = (st, size) => { const out = new Uint8Array(size); let p = 0, k = 0; while (st !== END && st !== FREE && p < size && k++ < 2e7){ if (!secOK(st) || st >= fat.length) throw new Error('файл ART обрезан'); const n = Math.min(ss, size - p); out.set(u.subarray(sec(st), sec(st) + n), p); p += n; st = fat[st]; } return out.subarray(0, p); };
+  const chainLen = st => { let n = 0; while (st !== END && st !== FREE && st < fat.length && n < 2e7){ n++; st = fat[st]; } return n; };
+  const dd = chain(dirst, chainLen(dirst)*ss), ents = [];
   for (let o = 0; o + 128 <= dd.length; o += 128){
-    const e = new DataView(dd.buffer, dd.byteOffset + o, 128), nl = e.getUint16(64, true);
+    const e = new DataView(dd.buffer, dd.byteOffset + o, 128), nl = Math.min(64, e.getUint16(64, true));
     let name = ''; for (let k = 0; k + 1 < nl - 1; k += 2) name += String.fromCharCode(e.getUint16(k, true));
     ents.push({name, type: dd[o+66], l: e.getInt32(68, true), r: e.getInt32(72, true), c: e.getInt32(76, true), start: e.getUint32(116, true), size: e.getUint32(120, true)});
   }
+  if (!ents.length) throw new Error('файл ART повреждён');
   const root = ents[0], mini = root.start !== END ? chain(root.start, root.size) : new Uint8Array(0);
-  const mf = minifat !== END ? chainAll(minifat) : new Uint8Array(0), mfat = new Uint32Array(mf.buffer, mf.byteOffset, mf.length >> 2);
+  const mf = minifat !== END ? chain(minifat, chainLen(minifat)*ss) : new Uint8Array(0), mfat = new Uint32Array(mf.slice().buffer, 0, mf.length >> 2);
   const read = e => {
-    if (e.size < mcut){ const out = new Uint8Array(e.size); let st = e.start, p = 0, g = 0; while (st !== END && st !== FREE && p < e.size && g++ < 1e7){ const n = Math.min(mss, e.size - p); out.set(mini.subarray(st*mss, st*mss + n), p); p += n; st = mfat[st]; } return out; }
+    if (e.size < mcut){ const out = new Uint8Array(e.size); let st = e.start, p = 0, k = 0; while (st !== END && st !== FREE && p < e.size && k++ < 1e7){ if ((st+1)*mss > mini.length) throw new Error('файл ART обрезан'); const n = Math.min(mss, e.size - p); out.set(mini.subarray(st*mss, st*mss + n), p); p += n; st = mfat[st]; } return out.subarray(0, p); }
     return chain(e.start, e.size);
   };
-  const paths = new Map();
-  const walk = (i, pre, depth) => { if (i < 0 || i >= ents.length || depth > 64) return; const e = ents[i]; walk(e.l, pre, depth+1); walk(e.r, pre, depth+1); const p = pre + '/' + e.name; paths.set(p, e); if (e.type === 1 || e.type === 5) walk(e.c, p, depth+1); };
+  const paths = new Map(), seen = new Set();
+  const walk = (i, pre, depth) => { if (i < 0 || i >= ents.length || depth > 64 || seen.has(i)) return; seen.add(i); const e = ents[i]; walk(e.l, pre, depth+1); walk(e.r, pre, depth+1); const p = pre + '/' + e.name; paths.set(p, e); if (e.type === 1 || e.type === 5) walk(e.c, p, depth+1); };
   walk(root.c, '', 0);
   return {paths, read};
 }
 function reliefInfo(b){
-  const end = b.indexOf(0x1a); if (end < 0) throw new Error('нет заголовка рельефа');
+  const end = b.indexOf(0x1a); if (end < 0 || end > 4096) throw new Error('нет заголовка рельефа');
   const txt = new TextDecoder('latin1').decode(b.subarray(0, end));
   const m1 = /(\d+)\s+pixels wide by\s+(\d+)\s+pixels high/i.exec(txt), m2 = /relief is\s+([\d.]+)mm wide by\s+([\d.]+)mm high/i.exec(txt), m3 = /Maximum height in the relief is\s+([-\d.]+)mm,\s*minimum height is\s+([-\d.]+)mm/i.exec(txt);
   if (!m1) throw new Error('не прочитан размер рельефа');
-  return {end, W: +m1[1], H: +m1[2], wmm: m2 ? +m2[1] : 0, hmm: m2 ? +m2[2] : 0, zmax: m3 ? +m3[1] : 0, zmin: m3 ? +m3[2] : 0};
+  const W = +m1[1], H = +m1[2]; if (!(W > 0 && H > 0 && W*H < 4e8)) throw new Error('странный размер рельефа');
+  return {end, W, H, wmm: m2 ? +m2[1] : '', hmm: m2 ? +m2[2] : '', zmax: m3 ? +m3[1] : NaN, zmin: m3 ? +m3[2] : NaN};
 }
-// silhouette (where the relief is non-zero): run-length coded right after the header
 function reliefMask(b, info){
   const N = info.W*info.H;
-  const dec = i => { let tot = 0, cur = 0; const runs = []; while (i < b.length){ const v = b[i++]; cur += v < 0x80 ? v : v - 0x80; if (v !== 0x7f && v !== 0xff){ runs.push(v < 0x80 ? 0 : 1, cur); tot += cur; cur = 0; } if (tot + cur >= N) return tot + cur === N ? {i, runs} : null; } return null; };
-  for (let o = info.end + 1; o < info.end + 600 && o < b.length; o++){
-    const r = dec(o); if (r && b[r.i] === 0 && b[r.i+2] === 0) return r.runs;
-  }
-  throw new Error('силуэт рельефа не распознан');
+  const dec = i => { let tot = 0, cur = 0; const runs = []; while (i < b.length){ const v = b[i++]; cur += v < 0x80 ? v : v - 0x80; if (v !== 0x7f && v !== 0xff){ runs.push(v < 0x80 ? 0 : 1, cur); tot += cur; cur = 0; } if (tot + cur >= N){ if (cur) runs.push(v < 0x80 ? 0 : 1, cur); return tot + cur === N ? {i, runs} : null; } } return null; };
+  for (let o = info.end + 1; o < info.end + 600 && o < b.length; o++){ const r = dec(o); if (r && b[r.i] === 0 && b[r.i+2] === 0) return r.runs; }
+  throw new Error('силуэт не распознан');
 }
-async function doART(buf, N){
-  const f = cfbOpen(buf), out = [];
+async function maskPNG(runs, W, H, N){
+  const s = Math.min(1, N / Math.max(W, H)), w = Math.max(1, Math.round(W*s)), h = Math.max(1, Math.round(H*s));
+  const acc = new Float32Array(w*h), cnt = new Float32Array(w*h); let p = 0;
+  for (let k = 0; k < runs.length; k += 2){ const on = runs[k], n = runs[k+1]; for (let j = 0; j < n; j++, p++){ const y = (p / W) | 0, x = p - y*W, q = Math.min(h-1, (y*s) | 0)*w + Math.min(w-1, (x*s) | 0); cnt[q]++; if (on) acc[q]++; } }
+  const raw = new Uint8Array(w*h); for (let i = 0; i < raw.length; i++) raw[i] = cnt[i] ? Math.round(255*acc[i]/cnt[i]) : 0;
+  return makePNG(w, h, 8, 0, raw);
+}
+const hgt = i => isFinite(i.zmax) && isFinite(i.zmin) ? (i.zmax - i.zmin).toFixed(2) : '';
+async function doART(file, N){
+  if (file.size > LIM.art) throw new Error('файл ART больше 1,5 ГБ — только в списке');
+  const f = cfbOpen(await file.arrayBuffer()), out = [];
   let rel = null; for (const [p, e] of f.paths) if (/\/Reliefs\/Relief1$/i.test(p)) rel = e;
   if (!rel) for (const [p, e] of f.paths) if (/\/Reliefs\/Relief\d*$/i.test(p) && (!rel || e.size > rel.size)) rel = e;
   let info = null, note = '';
   if (rel){
-    const b = f.read(rel); info = reliefInfo(b);
     try {
-      const runs = reliefMask(b, info), s = Math.min(1, N / Math.max(info.W, info.H)), w = Math.max(1, Math.round(info.W*s)), h = Math.max(1, Math.round(info.H*s));
-      const acc = new Float32Array(w*h), cnt = new Float32Array(w*h); let p = 0;
-      for (let k = 0; k < runs.length; k += 2){
-        const on = runs[k], n = runs[k+1];
-        for (let j = 0; j < n; j++, p++){ const y = (p / info.W) | 0, x = p - y*info.W, q = Math.min(h-1, (y*s) | 0)*w + Math.min(w-1, (x*s) | 0); cnt[q]++; if (on) acc[q]++; }
-      }
-      const raw = new Uint8Array(w*h); for (let i = 0; i < raw.length; i++) raw[i] = cnt[i] ? Math.round(255*acc[i]/cnt[i]) : 0;
-      out.push(['.silhuet.png', await makePNG(w, h, 8, 0, raw)]);
-    } catch (e){ note = e.message + '; '; }
-    note += `рельеф ${info.W}×${info.H} px, высота ${info.zmin}..${info.zmax} мм (сам рельеф защищён, взят только силуэт)`;
+      const b = f.read(rel); info = reliefInfo(b);
+      try { out.push(['.silhuet.png', await maskPNG(reliefMask(b, info), info.W, info.H, N)]); } catch (e){ note = errMsg(e) + '; '; }
+      note += `рельеф ${info.W}×${info.H} px (сам рельеф защищён, взят силуэт)`;
+    } catch (e){ note = errMsg(e); }
   } else note = 'рельеф не найден';
-  for (const [p, e] of f.paths) if (/\/Preview$/i.test(p) && e.size >= 9){
-    const b = f.read(e), W = b[0] | b[1] << 8, H = b[2] | b[3] << 8; // header 01 00 01 00 ... observed 256x256 BGRA
-    const w = 256, h = Math.floor((b.length - 9) / (w*4)); if (h < 16) continue;
-    const raw = new Uint8Array(w*h*3);
-    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++){ const si = 9 + ((h-1-y)*w + x)*4, di = (y*w + x)*3; raw[di] = b[si+2]; raw[di+1] = b[si+1]; raw[di+2] = b[si]; }
-    out.push(['.prevyu.png', await makePNG(w, h, 8, 2, raw)]); break;
+  for (const [p, e] of f.paths) if (/\/Preview$/i.test(p) && e.size >= 9 + 256*16*4){
+    try {
+      const b = f.read(e), w = 256, h = Math.floor((b.length - 9) / (w*4)); if (h < 16 || h > 4096) continue;
+      const raw = new Uint8Array(w*h*3);
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++){ const si = 9 + ((h-1-y)*w + x)*4, di = (y*w + x)*3; raw[di] = b[si+2]; raw[di+1] = b[si+1]; raw[di+2] = b[si]; }
+      out.push(['.prevyu.png', await makePNG(w, h, 8, 2, raw)]); break;
+    } catch (e){}
   }
-  return {files: out, w: info ? info.wmm : '', h: info ? info.hmm : '', d: info ? (info.zmax - info.zmin).toFixed(2) : '', note};
+  return {files: out, w: info ? info.wmm : '', h: info ? info.hmm : '', d: info ? hgt(info) : '', note};
+}
+async function doRLF(file, N){
+  if (file.size > LIM.art) throw new Error('файл больше 1,5 ГБ — только в списке');
+  const b = new Uint8Array(await file.arrayBuffer()), info = reliefInfo(b), r = {files: [], w: info.wmm, h: info.hmm, d: hgt(info), note: `рельеф ${info.W}×${info.H} px`};
+  try { r.files.push(['.silhuet.png', await maskPNG(reliefMask(b, info), info.W, info.H, N)]); } catch (e){ r.note += ', ' + errMsg(e); }
+  return r;
 }
 
-// ---------- images & documents ----------
+// ================= images & documents =================
 async function doIMG(file){
-  const bm = await createImageBitmap(file), s = Math.min(1, 1600 / Math.max(bm.width, bm.height));
-  const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(bm.width*s)); c.height = Math.max(1, Math.round(bm.height*s));
-  const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(bm, 0, 0, c.width, c.height); bm.close && bm.close();
-  return {files: [['.jpg', await new Promise(r => c.toBlob(r, 'image/jpeg', 0.85))]], note: `${c.width}×${c.height}`};
+  if (file.size > LIM.img) return {files: [], note: 'картинка больше 200 МБ — только в списке'};
+  let bm;
+  try { bm = await createImageBitmap(file); }
+  catch (e){ return file.size <= 15e6 ? {files: [['', file]], note: 'не открылась, скопирована как есть'} : {files: [], note: 'не открылась'}; }
+  const s = Math.min(1, 1600 / Math.max(bm.width, bm.height)), c = document.createElement('canvas');
+  c.width = Math.max(1, Math.round(bm.width*s)); c.height = Math.max(1, Math.round(bm.height*s));
+  const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(bm, 0, 0, c.width, c.height); if (bm.close) bm.close();
+  return {files: [['.jpg', await toJPG(c)]], note: `${c.width}×${c.height}`};
 }
 const IMG = new Set(['jpg','jpeg','png','bmp','gif','webp']);
 const DOC = new Set(['pdf','doc','docx','xls','xlsx','txt','csv','rtf','odt','ods']);
 
-// ---------- output helpers ----------
-async function outDir(rel){ let d = OUT; const parts = rel.split('/'); parts.pop(); for (const p of parts) d = await d.getDirectoryHandle(p, {create: true}); return d; }
-async function exists(d, n){ try { await d.getFileHandle(n); return true; } catch (e){ return false; } }
-async function writeFile(d, n, blob){ const fh = await d.getFileHandle(n, {create: true}), w = await fh.createWritable(); try { await w.write(blob); await w.close(); } catch (e){ try { await w.abort(); } catch (_){} throw e; } }
-
-// ---------- index (CSV for Excel) ----------
+// ================= index (CSV for Excel) =================
 const COLS = ['Путь', 'Размер, МБ', 'Тип', 'Статус', 'Получено', 'Ширина, мм', 'Высота, мм', 'Глубина, мм', 'Примечание'];
 const rows = new Map();
-const csvq = v => { v = String(v == null ? '' : v); return /[;"\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+const csvq = v => { v = String(v == null ? '' : v); return /[;"\r\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
 function parseCSV(t){
   const out = []; let row = [], f = '', q = false;
   for (let i = 0; i < t.length; i++){ const ch = t[i];
@@ -288,94 +350,160 @@ function parseCSV(t){
   if (f || row.length){ row.push(f); out.push(row); }
   return out;
 }
+const INDEX = 'список_файлов.csv';
 async function saveIndex(){
   const lines = [COLS.join(';')]; for (const r of rows.values()) lines.push(r.map(csvq).join(';'));
-  await writeFile(OUT, 'список_файлов.csv', new Blob(['\ufeff' + lines.join('\r\n')], {type: 'text/csv'}));
+  await safeWrite(OUT, INDEX, new Blob(['\ufeff' + lines.join('\r\n')], {type: 'text/csv'}));
 }
 
-// ---------- main ----------
-async function* walk(dir, pre){ for await (const [name, h] of dir.entries()){ const p = pre ? pre + '/' + name : name; if (h.kind === 'directory') yield* walk(h, p); else yield [p, h]; } }
+// ================= main =================
+async function* walk(dir, pre, skipped){
+  let it;
+  try { it = dir.entries(); } catch (e){ skipped.push([pre || '(корень)', errMsg(e)]); return; }
+  while (true){
+    let r; try { r = await it.next(); } catch (e){ skipped.push([pre || '(корень)', errMsg(e)]); return; }
+    if (r.done) return;
+    const [name, h] = r.value, p = pre ? pre + '/' + name : name;
+    if (h.kind === 'directory'){ if (/^(System Volume Information|\$RECYCLE\.BIN|RECYCLER)$/i.test(name)) continue; yield* walk(h, p, skipped); }
+    else yield [p, h];
+  }
+}
+async function outDirFor(rel){ let d = OUT; const parts = rel.split('/'); parts.pop(); for (const p of parts) d = await safeSubdir(d, p); return d; }
 
-async function processOne(rel, handle, N){
-  const file = await handle.getFile(), ext = extOf(rel), size = file.size, mb = (size/1e6).toFixed(2).replace('.', ',');
-  const base = rel.split('/').pop(), d = await outDir(rel);
-  let r = null, type = ext.toUpperCase() || '—';
-  if (ext === 'stl' || ext === 'art' || ext === 'rlf'){
-    if (size > MAXREAD) return [rel, mb, type, 'слишком большой, только в списке', '', '', '', '', ''];
-    const buf = await file.arrayBuffer();
-    if (ext === 'stl') r = await doSTL(buf, N);
-    else if (ext === 'art') r = await doART(buf, N);
-    else { const b = new Uint8Array(buf), info = reliefInfo(b); r = {files: [], w: info.wmm, h: info.hmm, d: (info.zmax - info.zmin).toFixed(2), note: `рельеф ${info.W}×${info.H} px`}; try { const runs = reliefMask(b, info); r.note += ', силуэт прочитан'; } catch (e){ r.note += ', ' + e.message; } }
-  } else if (IMG.has(ext)){
-    try { r = await doIMG(file); } catch (e){ r = size <= 15e6 ? {files: [['', file]], note: 'скопировано как есть'} : {files: [], note: 'не открылось: ' + e.message}; }
-  } else if (DOC.has(ext)){
-    r = size <= 30e6 ? {files: [['', file]], note: 'скопировано как есть'} : {files: [], note: 'больше 30 МБ, только в списке'};
-  } else return [rel, mb, type, 'только в списке', '', '', '', '', ''];
+async function processOne(rel, file, N){
+  const ext = extOf(rel), size = file.size, mb = (size/1e6).toFixed(2).replace('.', ','), type = ext.toUpperCase() || '—';
+  let r;
+  if (ext === 'stl') r = await doSTL(file, N);
+  else if (ext === 'art') r = await doART(file, N);
+  else if (ext === 'rlf') r = await doRLF(file, N);
+  else if (IMG.has(ext)) r = await doIMG(file);
+  else if (DOC.has(ext)) r = size <= LIM.doc ? {files: [['', file]], note: 'скопировано как есть'} : {files: [], note: 'больше 30 МБ — только в списке'};
+  else return [rel, mb, type, 'только в списке', '', '', '', '', ''];
   const made = [];
-  for (const [suf, blob] of r.files){ if (!blob) continue; const n = base + suf; await writeFile(d, n, blob); made.push(n); BYTES_OUT += blob.size; }
-  const num = v => v === '' || v == null ? '' : String(typeof v === 'number' ? v.toFixed(2) : v).replace('.', ',');
+  if (r.files.length){
+    const d = await outDirFor(rel), base = rel.split('/').pop();
+    for (const [suf, blob] of r.files){ if (!blob) continue; const n = base + suf; await safeWrite(d, n, blob); made.push(n); BYTES_OUT += blob.size; }
+  }
+  const num = v => v === '' || v == null || (typeof v === 'number' && !isFinite(v)) ? '' : String(typeof v === 'number' ? v.toFixed(2) : v).replace('.', ',');
   return [rel, mb, type, made.length ? 'готово' : 'только в списке', made.join(', '), num(r.w), num(r.h), num(r.d), r.note || ''];
 }
+const safeName = n => (n || '').replace(/[\\/:*?"<>|]/g, '_').replace(/^[\s.]+|[\s.]+$/g, '') || 'модели';
 
-let BYTES_OUT = 0;
+async function prepareOut(){
+  // 1) the output must not be the models folder or inside it
+  if (await within(SRC, OUTROOT)) throw new Fatal('Папка «куда сохранить» находится внутри папки с моделями. Выберите свою флешку.');
+  // 2) the models folder must not be inside the destination at all (so nothing is ever added to their drive)
+  if (await within(OUTROOT, SRC)) throw new Fatal('Внутри папки «куда сохранить» лежит папка с моделями. Выберите свою флешку.');
+  const top = await OUTROOT.getDirectoryHandle(OUT_NAME, {create: true});
+  const out = await top.getDirectoryHandle(safeName(SRC.name), {create: true});
+  if (await within(SRC, out) || await within(out, SRC)) throw new Fatal('Папки пересекаются — работа не начата.');
+  return out;
+}
+
 async function run(){
-  running = true; stopReq = false; paused = false; $('bGo').disabled = true; $('bSrc').disabled = $('bOut').disabled = true; $('bPause').disabled = false; $('bPause').textContent = 'Пауза';
+  running = true; paused = false; BYTES_OUT = 0;
+  $('bGo').disabled = $('bSrc').disabled = $('bOut').disabled = $('qual').disabled = true; $('bPause').disabled = false; $('bPause').textContent = 'Пауза';
   let lock = null; try { lock = await navigator.wakeLock.request('screen'); } catch (e){}
   const N = +$('qual').value;
   try {
-    OUT = await OUTROOT.getDirectoryHandle(OUT_NAME, {create: true});
+    OUT = await prepareOut();
+    log(`Читаю: «${SRC.name}» (только просмотр). Пишу в: «${OUTROOT.name}/${OUT_NAME}/${OUT.name}».`);
     rows.clear();
-    try { const t = await (await (await OUT.getFileHandle('список_файлов.csv')).getFile()).text(); const a = parseCSV(t.replace(/^\ufeff/, '')); a.shift(); for (const r of a) if (r[0]) rows.set(r[0], r); log(`Продолжаю: в списке уже ${rows.size} файлов.`); } catch (e){}
+    try { const t = await (await (await OUT.getFileHandle(INDEX)).getFile()).text(); const a = parseCSV(t.replace(/^\ufeff/, '')); a.shift(); for (const r of a) if (r[0]) rows.set(r[0], r); if (rows.size) log(`Продолжаю: в списке уже ${rows.size} файлов.`); } catch (e){}
+    const CUR = 'sz_cur:' + SRC.name, crashed = localStorage.getItem(CUR);
+    if (crashed && (!rows.get(crashed) || rows.get(crashed)[3] !== 'готово')){ rows.set(crashed, [crashed, '', extOf(crashed).toUpperCase(), 'пропущен', '', '', '', '', 'прошлый раз на этом файле браузер завис/закрылся']); log('⚠ Пропускаю файл, на котором прошлый запуск прервался: ' + crashed, 'w'); }
     log('Считаю файлы…');
-    const list = []; let total = 0;
-    for await (const [p, h] of walk(SRC, '')){ list.push([p, h]); if (list.length % 500 === 0){ $('sFiles').textContent = '0 / ' + list.length; await sleep(0); } }
-    for (const [, h] of list){ try { total += (await h.getFile()).size; } catch (e){} }
+    const list = [], skipped = []; let total = 0;
+    for await (const [p, h] of walk(SRC, '', skipped)){ list.push([p, h]); if (list.length % 300 === 0){ $('sFiles').textContent = '0 / ' + list.length; await yieldUI(); } }
+    for (const [p, e] of skipped) log(`⚠ Папку не удалось открыть: ${p} — ${e}`, 'w');
+    for (const it of list){ try { it[2] = (await it[1].getFile()).size; total += it[2]; } catch (e){ it[2] = 0; } }
     log(`Найдено файлов: ${list.length}, всего ${fmtB(total)}.`);
-    let done = 0, read = 0, readNow = 0, errs = 0; const t0 = performance.now(); let lastSave = performance.now();
-    for (const [p, h] of list){
-      while (paused && !stopReq) await sleep(300);
-      if (stopReq) break;
-      let size = 0; try { size = (await h.getFile()).size; } catch (e){}
+    let done = 0, read = 0, readNow = 0, errs = 0, streak = 0; const t0 = performance.now(); let lastSave = performance.now();
+    let streakAt = -1;
+    for (let li = 0; li < list.length; li++){
+      const [p, h, size] = list[li];
+      while (paused) await sleep(300);
       const old = rows.get(p);
       if (old && old[3] && old[3] !== 'ошибка'){ done++; read += size; continue; }
+      localStorage.setItem(CUR, p);
       try {
-        const r = await processOne(p, h, N); rows.set(p, r);
+        const file = await h.getFile();
+        const r = await processOne(p, file, N); rows.set(p, r); if (r[3] === 'готово'){ streak = 0; streakAt = -1; }
         if (r[3] === 'готово') log('✓ ' + p, 'ok');
       } catch (e){
-        errs++; rows.set(p, [p, (size/1e6).toFixed(2).replace('.', ','), extOf(p).toUpperCase(), 'ошибка', '', '', '', '', String(e && e.message || e)]);
-        log('✗ ' + p + ' — ' + (e && e.message || e), 'e');
-        if (e && (e.name === 'QuotaExceededError' || /space|quota|места/i.test(e.message))){ log('На флешке закончилось место. Освободите место или вставьте другую флешку и запустите снова.', 'e'); break; }
+        if (e instanceof Fatal) throw e;
+        errs++;
+        const io = e instanceof DOMException;      // disk/flash problems, not a broken model
+        if (io){ if (!streak) streakAt = li; streak++; }   // a broken model in between does not reset the count
+        rows.set(p, [p, (size/1e6).toFixed(2).replace('.', ','), extOf(p).toUpperCase(), 'ошибка', '', '', '', '', errMsg(e)]);
+        log('✗ ' + p + ' — ' + errMsg(e), 'e');
+        if (io && (streak >= 3 || e.name === 'QuotaExceededError')){
+          paused = true; $('bPause').textContent = 'Продолжить';
+          log('⏸ Ошибки чтения/записи подряд. Проверьте: обе флешки вставлены, на вашей есть место. Затем нажмите «Продолжить» — эти файлы будут сделаны заново.', 'w');
+          try { await saveIndex(); } catch (_){}
+          localStorage.removeItem(CUR);
+          const back = streakAt >= 0 ? streakAt : li;
+          for (let k = back; k <= li; k++) rows.delete(list[k][0]);
+          for (let k = back; k < li; k++){ done--; read -= list[k][2]; readNow = Math.max(0, readNow - list[k][2]); }
+          li = back - 1; streak = 0; streakAt = -1; continue;
+        }
       }
+      localStorage.removeItem(CUR);
       done++; read += size; readNow += size;
       const el = (performance.now() - t0) / 1000, rate = readNow / Math.max(el, 1);
       $('sFiles').textContent = done + ' / ' + list.length; $('sGB').textContent = fmtB(read) + ' из ' + fmtB(total); $('sOut').textContent = fmtB(BYTES_OUT);
-      $('sEta').textContent = rate > 0 ? fmtT((total - read) / rate) : '—'; $('pBar').style.width = (100 * read / Math.max(total, 1)).toFixed(1) + '%';
-      if (performance.now() - lastSave > 15000){ await saveIndex(); lastSave = performance.now(); }
-      await sleep(0);
+      $('sEta').textContent = rate > 0 && el > 5 ? fmtT((total - read) / rate) : '…'; $('pBar').style.width = (100 * read / Math.max(total, 1)).toFixed(1) + '%';
+      if (performance.now() - lastSave > 15000){ try { await saveIndex(); } catch (e){ log('Не удалось обновить список: ' + errMsg(e), 'e'); } lastSave = performance.now(); }
+      await yieldUI();
     }
     await saveIndex();
-    log(stopReq ? 'Остановлено. Нажмите «Начать», чтобы продолжить.' : `Готово. Ошибок: ${errs}. Список всех файлов — «список_файлов.csv» в папке «${OUT_NAME}».`, 'ok');
-    if (!stopReq){ $('pBar').style.width = '100%'; $('sEta').textContent = '0'; }
-  } catch (e){ log('Ошибка: ' + (e && e.message || e), 'e'); }
-  try { lock && await lock.release(); } catch (e){}
-  running = false; $('bGo').disabled = false; $('bSrc').disabled = $('bOut').disabled = false; $('bPause').disabled = true;
+    $('pBar').style.width = '100%'; $('sEta').textContent = '0';
+    errs = 0; for (const r of rows.values()) if (r[3] === 'ошибка') errs++;
+    log(`Готово. Ошибок: ${errs}. Список всех файлов — «${INDEX}» в папке «${OUT_NAME}/${OUT.name}».`, 'ok');
+  } catch (e){
+    log((e instanceof Fatal ? '⛔ ' : 'Ошибка: ') + errMsg(e), 'e');
+    if (OUT && !(e instanceof Fatal)) try { await saveIndex(); } catch (_){}
+  }
+  try { if (lock) await lock.release(); } catch (e){}
+  running = false; paused = false; $('bSrc').disabled = $('bOut').disabled = $('qual').disabled = false; $('bPause').disabled = true; check();
 }
 
-async function check(){
-  $('bGo').disabled = !(SRC && OUTROOT) || running;
-  if (SRC && OUTROOT){
-    let inside = null; try { inside = await SRC.resolve(OUTROOT); } catch (e){}
-    if (inside){ $('cOut').textContent = 'Эта папка внутри папки с моделями — выберите флешку.'; $('cOut').className = 'chosen bad'; OUTROOT = null; $('bGo').disabled = true; }
+// does the chosen destination look like a models folder (someone else's files)?
+async function looksLikeModels(dir){
+  let n = 0, found = '';
+  async function scan(d, depth, pre){
+    try { for await (const [name, h] of d.entries()){
+      if (++n > 3000 || found) return;
+      if (h.kind === 'directory'){ if (depth === 0 && name === OUT_NAME) continue; if (depth < 3) await scan(h, depth+1, pre + name + '/'); }
+      else if (/\.(stl|art|rlf|3dclip|eps|dxf|tap|nc)$/i.test(name)) found = pre + name;
+    } } catch (e){}
   }
+  await scan(dir, 0, '');
+  return found;
 }
-if (!window.showDirectoryPicker || !window.CompressionStream){ $('unsup').style.display = 'block'; $('bSrc').disabled = $('bOut').disabled = true; }
-$('bSrc').onclick = async () => { try { SRC = await showDirectoryPicker({id: 'src', mode: 'read'}); $('cSrc').textContent = '✓ ' + SRC.name; $('cSrc').className = 'chosen'; } catch (e){} check(); };
-$('bOut').onclick = async () => { try { OUTROOT = await showDirectoryPicker({id: 'out', mode: 'readwrite'}); $('cOut').textContent = '✓ ' + OUTROOT.name + ' → ' + OUT_NAME; $('cOut').className = 'chosen'; } catch (e){} check(); };
-$('bGo').onclick = () => { if (!running) run(); };
+async function check(){
+  $('bGo').disabled = true; $('warn').style.display = 'none';
+  if (!(SRC && OUTROOT) || running) return;
+  if (await within(SRC, OUTROOT)){ $('cOut').textContent = '✗ Эта папка внутри папки с моделями — сюда сохранять нельзя. Выберите свою флешку.'; $('cOut').className = 'chosen bad'; OUTROOT = null; return; }
+  if (await within(OUTROOT, SRC)){ $('cOut').textContent = '✗ Внутри этой папки лежит папка с моделями — сюда сохранять нельзя. Выберите свою флешку.'; $('cOut').className = 'chosen bad'; OUTROOT = null; return; }
+  const f = warnOk ? '' : await looksLikeModels(OUTROOT);
+  if (f){
+    $('warn').style.display = 'block';
+    $('warn').innerHTML = '';
+    const t = document.createElement('div'); t.textContent = `⚠ В выбранной папке «${OUTROOT.name}» уже есть файлы моделей (например «${f}»). Это точно ваша флешка, а не их папка? В ней будет создана только новая папка «${OUT_NAME}», чужие файлы не трогаются.`;
+    const b = document.createElement('button'); b.className = 'sec'; b.style.marginTop = '8px'; b.textContent = 'Да, это моя флешка';
+    b.onclick = () => { warnOk = true; check(); };
+    $('warn').append(t, b); return;
+  }
+  $('bGo').disabled = false;
+}
+if (!window.showDirectoryPicker || !window.CompressionStream || !window.FileSystemFileHandle || !FileSystemFileHandle.prototype.createWritable){ $('unsup').style.display = 'block'; $('bSrc').disabled = $('bOut').disabled = true; }
+$('bSrc').onclick = async () => { try { SRC = await showDirectoryPicker({id: 'src', mode: 'read', startIn: 'documents'}); $('cSrc').textContent = '✓ ' + SRC.name + ' — только просмотр'; $('cSrc').className = 'chosen'; } catch (e){} check(); };
+$('bOut').onclick = async () => { try { OUTROOT = await showDirectoryPicker({id: 'out', mode: 'readwrite'}); warnOk = false; $('cOut').textContent = '✓ ' + OUTROOT.name + ' → ' + OUT_NAME; $('cOut').className = 'chosen'; } catch (e){} check(); };
+$('bGo').onclick = () => { if (running) return; if (navigator.locks) navigator.locks.request('szhatie', () => run()); else run(); };
 $('bPause').onclick = () => { paused = !paused; $('bPause').textContent = paused ? 'Продолжить' : 'Пауза'; log(paused ? 'Пауза.' : 'Продолжаю.'); };
 window.addEventListener('beforeunload', e => { if (running){ e.preventDefault(); e.returnValue = ''; } });
-// test hook
-window.__T = {doSTL, doART, makePNG, parseCSV, setDirs: (s, o) => { SRC = s; OUTROOT = o; check(); }, run};
+window.__T = {setDirs: async (s, o) => { SRC = s; OUTROOT = o; warnOk = false; await check(); }, run, check, confirmWarn: () => { warnOk = true; return check(); }, state: () => ({SRC: !!SRC, OUTROOT: !!OUTROOT, go: !$('bGo').disabled})};
 </script>
 </body>
 </html>
