@@ -9,7 +9,7 @@ const num = (v, d) => { const n = parseFloat(String(v).replace(',', '.')); retur
 const isDbl = f => P.doubles.includes(String(f)) || /^(gh|pd)/.test(f) || !!(SH[f] && SH[f].dbl);
 const NM = f => SH[f] && SH[f].nm; // скульптурные и литые модели (по фото)
 const FZ = f => !!(SH[f] && SH[f].fz); // фрезерные (ЧПУ) стелы по каталогу
-const fzName = f => 'ЧПУ №' + SH[f].fz;
+const fzName = f => SH[f].fzn ? '3D-модель «' + SH[f].fzn + '»' : 'ЧПУ №' + SH[f].fz;
 const fzPrice = f => { const v = (P.frez || {})[SH[f].fzp] || [0, 0]; return +(P.frezMode === 'opt' ? v[1] : v[0]) || 0; };
 const nmTitle = f => (SH[f].cat === 'cast' ? 'Литьё' : 'Скульптурная') + ' «' + SH[f].nm + '»';
 const isExF = f => /^p[dkm]?\d/.test(f);
@@ -52,18 +52,21 @@ function genPts(topF, sideF) {
   }
   if (SH['1112']) SH['1112'].plain = 1;
 }
+for (const k in window.CXN || {}) GEN[k] = {name:CXN[k], cx:0, cxo:1};
 const genCut = f => GEN[f] ? (P.genCut || [0, 1200, 1800, 2500])[Math.min(3, Math.round(GEN[f].cx))] : 0;
 const svgForm = f => { const p = SH[f].pts, ar = isDbl(f) ? 2 : 0.5, W = 60 * (ar > 1 ? 1.6 : 0.8), Hh = W / ar; return `<svg viewBox="-4 -4 ${W + 8} ${Hh + 8}" xmlns="http://www.w3.org/2000/svg"><path d="M${p.map(q => (q[0] * W).toFixed(1) + ' ' + ((1 - q[1]) * Hh).toFixed(1)).join('L')}Z" fill="#1d1e21" stroke="#55585e" stroke-width="1"/></svg>`; };
 
 const crossName = f => f === 'k0' ? 'Православный крест' : 'Крест ' + f.replace('k', 'к');
 const isCross = f => /^k/.test(f) || f === '86';
-const fRank = f => /^z/.test(f) ? 4 : /^g/.test(f) ? 3 : /^k/.test(f) ? 2 : /^p/.test(f) ? 1 : 0;
+const fRank = f => /^zs/.test(f) ? 5 : /^z/.test(f) ? 4 : /^g/.test(f) ? 3 : /^k/.test(f) ? 2 : /^p/.test(f) ? 1 : 0;
 const FORMS = Object.keys(SH).sort((a, b) => (fRank(a) - fRank(b)) || (parseInt(a.replace(/\D/g, '')) - parseInt(b.replace(/\D/g, ''))));
-const FB_H = 10, FB_PL = 8, GR_CM = 40;
+const FB_H = 10, FB_PL = 8, FB_REST = 3, GR_CM = 40; // FB_REST — на сколько плита опирается на переднюю палку
 // стандартные цветники под надгробную плиту: [длина цветника, ширина цветника, длина плиты, ширина плиты]
 const FB_STD = [[77, 50, 80, 40], [97, 60, 100, 50], [117, 70, 120, 60]];
 const FB_ALIAS = {'97x60':'100x50', '117x70':'120x70'}; // цена цветника по прайсу
 const fbStd = lm => FB_STD.find(s => String(s[0]) === String(lm));
+// длина цветника o.l — вместе с передней палкой; «97×60» — это боковые палки 97 см, передняя (8 см) стоит снаружи
+const fbDim = o => o.ftype === 'round' || o.ftype === 'arch' || o.sk ? `${o.l}×${o.w} см` : `${o.l - FB_PL}×${o.w} см (с передней палкой ${o.l}×${o.w})`;
 const normLen = lm => lm === '100' ? '97' : lm === '120' ? '117' : lm === '80' ? '77' : lm;
 const FONTS = [['Forum','Классический'],['PT Serif','Строгий'],['Old Standard TT','Старинный'],['Marck Script','Рукописный'],['Ruslan Display','Славянский']];
 const PT_NAMES = {portrait:'Портрет (гравировка)', bust:'Бюст (гравировка)', full:'Полный рост (гравировка)', color:'Цветной портрет'};
@@ -112,6 +115,7 @@ const SLAB_T = [
 const SLAB_MODE = [
   ['inner', 'На цветнике (ступенькой)', ic('<path d="M12 8h56v42H12z" fill="none" stroke-width="5"/><rect x="18" y="14" width="44" height="30" fill="#55575c"/>')],
   ['cover', 'Закрывает целиком', ic('<rect x="9" y="5" width="62" height="48" fill="#55575c"/>')],
+  ['flush', 'Внутри, вровень с палками', ic('<path d="M12 8h56v42H12z" fill="none" stroke-width="5"/><path d="M17 13h46v32H17z" fill="#8b8c90"/>')],
   ['half', 'Полуоткрытая', ic('<path d="M12 8h56v42H12z" fill="none" stroke-width="5"/><rect x="18" y="14" width="44" height="15" fill="#55575c"/><g fill="#6c9a45" stroke="none"><circle cx="28" cy="38" r="3"/><circle cx="40" cy="40" r="3"/><circle cx="52" cy="37" r="3"/></g>')]
 ];
 const FENCE_T = [['posts', 'Столбики с цепью', 0, ic('<rect x="8" y="18" width="8" height="26"/><rect x="36" y="18" width="8" height="26"/><rect x="64" y="18" width="8" height="26"/><path d="M16 26q10 6 20 0M44 26q10 6 20 0" fill="none" stroke="#555"/>')],
@@ -120,6 +124,7 @@ const FENCE_T = [['posts', 'Столбики с цепью', 0, ic('<rect x="8" 
 const TABLE_ST = [['rect', 'Прямоугольный, опора-плита'], ['bal', 'Прямоугольный, точёные ножки'], ['round', 'Круглый, точёная ножка']];
 const BENCH_ST = [['slab', 'Прямые опоры'], ['bal', 'Точёные ножки'], ['arc', 'Полукруглая на точёных ножках'], ['metal', 'Кованая с деревянным сиденьем'], ['wood', 'Деревянная на стальных опорах']];
 function buildFence(W, D, hp) {
+  const FG = new THREE.Group(); FG.userData.fence = 1; plotRoot.add(FG);
   const F = S.fence, tp = F.type || 'posts', p = P.posts[F.post] || P.posts[0], st = Math.max(20, F.step), sid = partStone(F).id, M = stoneMat(sid), MB = stoneMat(sid, false), ins = 6;
   const PM = stoneMat(F.pstone || ((tp === 'o2' || tp === 'o4') ? 'ua_leznik' : sid)), PMu = stoneMat(F.pstone || ((tp === 'o2' || tp === 'o4') ? 'ua_leznik' : sid), false);
   const ph = Math.max(18, p.h - 8), corners = [[-W / 2 + ins, -D / 2 + ins], [W / 2 - ins, -D / 2 + ins], [W / 2 - ins, D / 2 - ins], [-W / 2 + ins, D / 2 - ins]];
@@ -128,8 +133,8 @@ function buildFence(W, D, hp) {
     const a = corners[s], b = corners[(s + 1) % 4], len = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.ceil(len / st)), dx = (b[0] - a[0]) / len, dz = (b[1] - a[1]) / len, ang = -Math.atan2(dz, dx), seg = len / n;
     for (let i = 0; i < n; i++) {
       const x = a[0] + dx * seg * i, z = a[1] + dz * seg * i, corner = i === 0, tall = tp === 'o5' && corner ? 22 : 0;
-      plotRoot.add(sbox(12, p.h + tall, 12, M, x, hp + (p.h + tall) / 2, z, 0.6));
-      if (F.ball || tp === 'o2' || tp === 'o3' || tp === 'o4') { const bm = new THREE.Mesh(ballG, MB); bm.position.set(x, hp + p.h + tall + 5, z); bm.castShadow = true; plotRoot.add(bm); }
+      FG.add(sbox(12, p.h + tall, 12, M, x, hp + (p.h + tall) / 2, z, 0.6));
+      if (F.ball || tp === 'o2' || tp === 'o3' || tp === 'o4') { const bm = new THREE.Mesh(ballG, MB); bm.position.set(x, hp + p.h + tall + 5, z); bm.castShadow = true; FG.add(bm); }
       const cx = a[0] + dx * seg * (i + 0.5), cz = a[1] + dz * seg * (i + 0.5), L = seg - 12;
       if (s === 2 && F.gate !== false && Math.abs(cx) < Math.max(36, seg / 2)) continue;
       const g = new THREE.Group(); g.position.set(cx, hp, cz); g.rotation.y = ang;
@@ -138,7 +143,7 @@ function buildFence(W, D, hp) {
       else if (tp === 'o3') { const pts = [[-L / 2, 0], [L / 2, 0]]; for (let k = 0; k <= 16; k++) { const t = 1 - k / 16; pts.push([-L / 2 + L * t, ph * (0.62 + 0.38 * Math.sin(Math.PI * t))]); } g.add(prism(pts, 6, PM, 0.5)); }
       else if (tp === 'o5') { const pts = [[-L / 2, 0], [L / 2, 0]]; for (let k = 0; k <= 16; k++) { const t = 1 - k / 16, e = Math.min(t, 1 - t) * 2; pts.push([-L / 2 + L * t, ph * (0.55 + 0.45 * Math.pow(1 - e, 2))]); } g.add(prism(pts, 6, PM, 0.5)); }
       else if (tp === 'o4') { g.add(sbox(L, 5, 9, PM, 0, 2.5, 0, 0.5), sbox(L, 5, 11, PM, 0, ph - 2.5, 0, 0.8)); const nb = Math.max(1, Math.floor(L / 11)); for (let k = 0; k < nb; k++) { const bm = new THREE.Mesh(balG, PMu); bm.position.set(-L / 2 + (k + 0.5) * L / nb, 5, 0); bm.castShadow = true; g.add(bm); } }
-      plotRoot.add(g);
+      FG.add(g);
     }
   }
 }
@@ -147,34 +152,47 @@ const fenceLen = () => 2 * (S.plot.w + S.plot.d) / 100 - (S.fence.gate !== false
 const DECO = {dmal:'Декоративная малая', dmid:'Декоративная средняя', d23:'Декоративная 2/3', dbig:'Декоративная большая', petal:'«Лепесток»', brook:'«Ручеёк»', concave:'Декоративная вогнутая', double:'Декоративная двойная'};
 const isDeco = t => t in DECO;
 const SLAB_DECO = Object.entries(DECO).map(([k, n]) => [k, n, 0.25, `<img src="parts/${k}.webp" alt="">`]);
-function decoPieces(t) {
-  const N = 24, U = i => -0.5 + i / N;
-  const region = (top, bot) => { const p = []; for (let i = 0; i <= N; i++) p.push([U(i), top(U(i))]); for (let i = N; i >= 0; i--) p.push([U(i), bot(U(i))]); return p; };
-  const back = -0.5, front = 0.5, s = u => Math.sin(Math.PI * (u + 0.5)), s2 = u => Math.sin(2 * Math.PI * (u + 0.5));
-  const head = (f, a) => region(() => back, u => -0.5 + f + a * s2(u));
-  const lin = (l, r) => u => l + (r - l) * (u + 0.5), edge = (l, r, a = 0, b = 0) => u => -0.5 + lin(l, r)(u) + a * s2(u) + b * s(u);
-  // outlines fitted to the catalog photos (pp. 4–5): left side of the grave is u = −0.5, back (at the stela) is −0.5
-  switch (t) {
-    case 'dmal': return [{pts:region(() => back, edge(0.14, 0.08, 0.03))}];
-    case 'dmid': return [{pts:region(() => back, edge(0.44, 0.22, 0.04))}];
-    case 'd23': return [{pts:region(() => back, edge(0.73, 0.36, 0.05))}];
-    case 'dbig': return [{pts:region(() => back, edge(0.88, 0.28, 0, 0.1))}];
-    case 'concave': return [{pts:region(() => back, edge(0.3, 0.05, 0, -0.06))}];
-    case 'double': return [{pts:region(() => back, edge(0.48, 0.05, 0.05))}, {pts:region(edge(0.75, 0.52, 0.03), () => front)}];
-    case 'brook': return [{pts:region(() => back, edge(0.42, 0.1, 0.05))}, {pts:region(edge(0.64, 0.32, 0.05), () => front)}];
-    case 'petal': { const hole = [], M = 28, p0 = [-0.18, 0.3], p1 = [0.3, -0.42], dx = p1[0] - p0[0], dz = p1[1] - p0[1], L = Math.hypot(dx, dz), nx = -dz / L, nz = dx / L, wd = t2 => 0.2 * Math.sin(Math.PI * t2), sk = t2 => 0.06 * Math.sin(2 * Math.PI * t2);
-      for (let i = 0; i <= M; i++) { const t2 = i / M; hole.push([p0[0] + dx * t2 + nx * (sk(t2) + wd(t2)), p0[1] + dz * t2 + nz * (sk(t2) + wd(t2))]); }
-      for (let i = M - 1; i > 0; i--) { const t2 = i / M; hole.push([p0[0] + dx * t2 + nx * (sk(t2) - wd(t2)), p0[1] + dz * t2 + nz * (sk(t2) - wd(t2))]); }
-      return [{pts:region(() => back, () => front), hole}]; }
-  }
-  return [{pts:region(() => back, () => front)}];
+// контуры сняты с фото каталога (стр. 4–5) с исправлением перспективы: u — поперёк плиты (слева направо), v — от подставки (0) к передней кромке (1)
+const DECO_C = {
+  dmal: [[-0.5, 0.29], [-0.4, 0.292], [-0.26, 0.288], [-0.1, 0.274], [0.05, 0.245], [0.19, 0.208], [0.33, 0.178], [0.42, 0.163], [0.5, 0.155]],
+  dmid: [[-0.5, 0.44], [-0.4, 0.438], [-0.3, 0.43], [-0.18, 0.415], [-0.05, 0.385], [0.06, 0.345], [0.17, 0.293], [0.26, 0.236], [0.34, 0.188], [0.43, 0.156], [0.5, 0.143]],
+  d23: [[-0.5, 0.72], [-0.4, 0.712], [-0.3, 0.7], [-0.18, 0.682], [-0.06, 0.65], [0.05, 0.598], [0.14, 0.52], [0.21, 0.43], [0.28, 0.345], [0.36, 0.283], [0.43, 0.24], [0.5, 0.205]],
+  dbig: [[-0.17, 1], [-0.165, 0.93], [-0.152, 0.85], [-0.13, 0.775], [-0.092, 0.7], [-0.035, 0.632], [0.05, 0.57], [0.15, 0.513], [0.25, 0.457], [0.35, 0.405], [0.43, 0.367], [0.5, 0.345]],
+  arc: [[-0.27, 0.47], [-0.235, 0.405], [-0.17, 0.335], [-0.09, 0.28], [0.015, 0.228], [0.14, 0.181], [0.28, 0.147], [0.41, 0.128], [0.5, 0.122]],
+  br1: [[-0.5, 0.437], [-0.38, 0.433], [-0.27, 0.42], [-0.15, 0.396], [-0.04, 0.366], [0.055, 0.33], [0.147, 0.288], [0.235, 0.238], [0.32, 0.189], [0.41, 0.151], [0.5, 0.128]],
+  leafL: [[0.0, 0.06], [-0.12, 0.105], [-0.2, 0.16], [-0.268, 0.23], [-0.315, 0.305], [-0.33, 0.38], [-0.31, 0.45], [-0.255, 0.51], [-0.175, 0.56], [-0.095, 0.61], [-0.03, 0.672], [0.012, 0.735], [0.03, 0.795], [0.03, 0.852]]
+};
+function spline(P, n = 10) { // плавная кривая через точки
+  const out = [], g = i => P[Math.max(0, Math.min(P.length - 1, i))];
+  for (let i = 0; i < P.length - 1; i++) { const [a, b, c, d] = [g(i - 1), g(i), g(i + 1), g(i + 2)];
+    for (let k = 0; k < n; k++) { const t = k / n, t2 = t * t, t3 = t2 * t; out.push([0, 1].map(j => 0.5 * (2 * b[j] + (c[j] - a[j]) * t + (2 * a[j] - 5 * b[j] + 4 * c[j] - d[j]) * t2 + (3 * b[j] - a[j] - 3 * c[j] + d[j]) * t3))); } }
+  out.push(P[P.length - 1].slice()); return out;
 }
+const decoCache = {};
+function decoPieces(t) {
+  if (decoCache[t]) return decoCache[t];
+  const z = p => [p[0], p[1] - 0.5], rot = P => P.map(p => [-p[0], 1 - p[1]]).reverse(), S = k => spline(DECO_C[k]);
+  const back = c => ({pts:[[-0.5, 0], ...(c[0][0] > -0.499 ? [[-0.5, c[0][1]]] : []), ...c, [0.5, 0]].map(z).reverse()}); // верхняя плита: от подставки до кривой
+  const front = c => ({pts:[[-0.5, 1], ...c, ...(c[c.length - 1][0] < 0.499 ? [[0.5, c[c.length - 1][1]]] : []), [0.5, 1]].map(z)}); // нижняя плита: от кривой до переднего края
+  let r;
+  switch (t) {
+    case 'dmal': case 'dmid': case 'd23': case 'dbig': r = [back(S(t))]; break;
+    case 'concave': r = [back(S('arc'))]; break;
+    case 'double': r = [back(S('arc')), front(rot(S('arc')).map(p => [p[0], p[1] - 0.06]))]; break;
+    case 'brook': r = [back(S('br1')), front(rot(S('br1')))]; break;
+    case 'petal': { const L = S('leafL'), R = L.map(p => [0.03 - p[0], 0.912 - p[1]]); r = [{pts:[[-0.5, 0], [0.5, 0], [0.5, 1], [-0.5, 1]].map(z), hole:[...L, ...R.slice(1, -1)].map(z)}]; break; }
+    default: r = [{pts:[[-0.5, 0], [0.5, 0], [0.5, 1], [-0.5, 1]].map(z)}];
+  }
+  return decoCache[t] = r;
+}
+const inPoly = (p, x, y) => { let c = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if ((p[i][1] > y) !== (p[j][1] > y) && x < (p[j][0] - p[i][0]) * (y - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) c = !c; return c; };
+function decoHit(q, x, z) { const a = q.rot * Math.PI / 180, dx = x - q.x, dz = z - q.z, u = (dx * Math.cos(a) - dz * Math.sin(a)) / q.w, v = (dx * Math.sin(a) + dz * Math.cos(a)) / q.l; return decoPieces(q.stype).some(pc => inPoly(pc.pts, u, v) && !(pc.hole && inPoly(pc.hole, u, v))); }
 const polyArea = p => Math.abs(p.reduce((a, q, i) => { const r = p[(i + 1) % p.length]; return a + q[0] * r[1] - r[0] * q[1]; }, 0)) / 2;
 const decoCover = t => decoPieces(t).reduce((a, pc) => a + polyArea(pc.pts) - (pc.hole ? polyArea(pc.hole) : 0), 0);
 const SHOW_THUJA = false; // туи временно убраны из конструктора
 const PRESETS = [
   ['p1', 'На цоколе, цветник с газоном'], ['p2', 'На цоколе, плита и ваза'], ['p3', 'На цоколе, лежачая плита'], ['p4', 'На цоколе, плита в цветнике'],
-  ['p5', 'Двойной, два цветника'], ['p6', 'Двойной, один цветник'], ['p7', 'Двойной с туями'], ['p8', 'Двойной, широкий цветник']
+  ['p5', 'Двойной, два цветника'], ['p6', 'Двойной, один цветник'], ['p7', 'Двойной, цветник во всю ширину'], ['p8', 'Двойной, широкий цветник']
 ];
 const FIGURE_FORMS = ['24', '30', '42', '43', '56', '59', '60', '65', '67', '70', '72', '73', '74', '86'];
 const tOf = (list, id) => list.find(t => t[0] === id) || list[0];
@@ -223,7 +241,7 @@ function mkDefault() {
 const H = {u:[], r:[]};
 let cur = '', sel = null, dSel = null;
 const snapshot = () => JSON.stringify({S, uid});
-function load(str) { const o = JSON.parse(str); S = o.S; uid = o.uid; if (!SHOW_THUJA) S.objs = S.objs.filter(x => x.type !== 'thuja'); if (!S.objs.find(o => o.id === sel)) sel = null; if (!S.decals.concat(S.back || []).find(d => d.id === dSel)) dSel = null; }
+function load(str) { const o = JSON.parse(str); S = o.S; uid = o.uid; for (const o of S.objs) if (o.type === 'monument' && !SH[o.form]) o.form = o.form === 'zs070' ? 'z33' : '1'; if (!SHOW_THUJA) S.objs = S.objs.filter(x => x.type !== 'thuja'); if (!S.objs.find(o => o.id === sel)) sel = null; if (!S.decals.concat(S.back || []).find(d => d.id === dSel)) dSel = null; }
 function commit(opts = {}) {
   fitAll(); resolveOverlaps();
   const now = snapshot();
@@ -239,7 +257,9 @@ let fSide = 'f';
 const DL = () => fSide === 'b' ? (S.back || (S.back = [])) : S.decals;
 const setDL = a => { if (fSide === 'b') S.back = a; else S.decals = a; };
 const dec = id => DL().find(d => d.id === +id);
-const stoneOf = id => P.stones.find(s => s.id === id) || P.stones.find(s => s.id === S.stone) || P.stones[0];
+const stoneRaw = id => P.stones.find(s => s.id === id) || P.stones.find(s => s.id === S.stone) || P.stones[0];
+/* все цветные камни стоят как лезник (красные строки прайса): цена берётся у лезника, название и вид — свои */
+const stoneOf = id => { const s = stoneRaw(id); if (!s || !s.cv || s.id === 'ua_leznik') return s; const L = P.stones.find(x => x.id === 'ua_leznik'); return L ? Object.assign({}, s, {k:L.k, kb:L.kb, est:0, pid:'ua_leznik'}) : s; };
 const stone = () => stoneOf(S.stone);
 const partStone = (o, f = 'stone') => stoneOf((o && o[f]) || S.stone);
 const firstFb = () => S.objs.find(o => o.type === 'flowerbed');
@@ -258,8 +278,8 @@ function placeFront(o, m, dist, lx = 0) {
   const th = -m.rot * Math.PI / 180;
   o.x = Math.round((m.x + dist * Math.sin(th) + lx * Math.cos(th)) * 2) / 2; o.z = Math.round((m.z + dist * Math.cos(th) - lx * Math.sin(th)) * 2) / 2; o.rot = m.rot;
 }
-const DEF_TXT = ['ИВАНОВ\nИван Иванович', '12.03.1948 – 05.11.2025', 'ИВАНОВ\nИван Иванович\n1940 – 2020', 'ИВАНОВА\nМария Петровна\n1942 – 2021'];
-const isDefDecals = () => S.decals.every(d => (d.kind === 'portrait' && !d.src) || (d.kind === 'text' && DEF_TXT.includes(d.text)));
+const DEF_TXT = ['ИВАНОВ\nИван Иванович', '12.03.1948 – 05.11.2025', 'ИВАНОВ\nИван Иванович\n1940 – 2020', 'ИВАНОВА\nМария Петровна\n1942 – 2021', 'Имя\nОтчество\n01.01.1900 – 01.01.2000', 'ФАМИЛИЯ', 'Фамилия\nИмя Отчество\n01.01.1960 – 01.01.2000', 'Вознесенский', 'Руслан Александрович', '1956 – 2014', 'талантливый\nмузыкант и композитор'];
+const isDefDecals = () => S.decals.every(d => (d.def && d.kind === 'gfx') || (d.kind === 'portrait' && !d.src) || (d.kind === 'text' && DEF_TXT.includes(d.text)));
 let mctx = null;
 function textW(d) { mctx = mctx || document.createElement('canvas').getContext('2d'); mctx.font = `100px "${d.font}"`; return Math.max(...d.text.split('\n').map(l => mctx.measureText(l).width)) / 100 * d.fs; }
 function spanAt(m, y, cx) { // free width of the stela contour at height y (cm) around cx
@@ -276,8 +296,18 @@ function fitDecal(d, m) { // shrink text / picture so it stays inside the stela 
     for (let it = 0; it < 14; it++) { const room = roomAt(m, d.cx, d.cy - d.h / 2, d.cy + d.h / 2) - 2; if (room <= 4 || d.w <= room) break; const k = room / d.w; d.w = Math.max(3, +(d.w * k).toFixed(1)); d.h = Math.max(3, +(d.h * k).toFixed(1)); }
   }
 }
+// колонка полированного поля, свободная от резьбы: середина и ширина, см
+function freeCol(m) { const L = SH[m.form] && SH[m.form].lay, t = L && L.length === 1 && L[0].t; return t ? {cx:t[0] * m.sw, w:Math.max(8, t[2] * m.sw), lay:1} : {cx:m.sw * (((SH[m.form] || {}).dec || {}).px || 0.5), w:m.sw * 0.94}; }
+function decBox(d) { const w = d.kind === 'text' ? textW(d) : d.w, h = d.kind === 'text' ? d.fs * 1.15 * d.text.split('\n').length : d.kind === 'portrait' ? d.h : d.w * (d.ar || 1); return {x0:d.cx - w / 2, x1:d.cx + w / 2, y0:d.cy - h / 2, y1:d.cy + h / 2, w, h}; }
+function freeSpot(m, d, list, dir) { // первое место, где новый рисунок или надпись не ложится на резьбу, край стелы и другие элементы
+  const fc = freeCol(m), b = decBox(d), o = list.map(decBox), ys = []; for (let y = b.h / 2 + 3; y <= m.sh - b.h / 2 - 2; y += 1.5) ys.push(y); if (dir > 0) ys.reverse();
+  const xs = [fc.cx]; for (let q = 4; q <= fc.w / 2 - b.w / 2; q += 4) xs.push(fc.cx - q, fc.cx + q);
+  if (b.w > fc.w) return false;
+  for (const cx of xs) for (const cy of ys) { if (roomAt(m, cx, cy - b.h / 2, cy + b.h / 2) < b.w + 2) continue; if (o.some(q => cx - b.w / 2 < q.x1 + 1 && cx + b.w / 2 > q.x0 - 1 && cy - b.h / 2 < q.y1 + 1.5 && cy + b.h / 2 > q.y0 - 1.5)) continue; d.cx = +cx.toFixed(1); d.cy = +cy.toFixed(1); return true; }
+  return false;
+}
 function fitText(d, m) { // shrink a text so its widest line fits its free width on the stela
-  const room = Math.max(6, 2 * Math.min(d.cx, m.sw - d.cx) - m.sw * 0.06), w = textW(d);
+  const fc = freeCol(m), room = Math.min(Math.max(6, 2 * Math.min(d.cx, m.sw - d.cx) - m.sw * 0.06), fc.lay && Math.abs(d.cx - fc.cx) < 3 ? fc.w : 1e9), w = textW(d);
   if (w > room) d.fs = Math.max(1.2, +(d.fs * room / w).toFixed(1));
   fitDecal(d, m);
 }
@@ -304,6 +334,11 @@ function autoLayout(m) { // place portrait(s) and name/dates into the free polis
   return true;
 }
 function syncDecals(m) {
+  // цельная фигура без полированного поля: заготовку портрета и надписи не кладём поверх резьбы, при смене модели возвращаем
+  const nf = FZ(m.form) && SH[m.form].cnc && !SH[m.form].lay;
+  if (nf && isDefDecals()) { S.decals = []; S.decNone = 1; S.dl = {w:m.sw, h:m.sh, dbl:isDbl(m.form), form:m.form}; return; }
+  if (nf && S.decNone && !S.decals.length) { S.dl = {w:m.sw, h:m.sh, dbl:isDbl(m.form), form:m.form}; return; }
+  if (!nf && S.decNone) { delete S.decNone; if (!S.decals.length) { S.decals = isDbl(m.form) ? doubleDecals(m) : defaultDecals(m); S.dl = null; } }
   const L = S.dl, dbl = isDbl(m.form);
   if (!L) { if (isDefDecals()) S.decals = dbl ? doubleDecals(m) : defaultDecals(m); for (const d of S.decals) fitDecal(d, m); autoLayout(m); S.dl = {w:m.sw, h:m.sh, dbl, form:m.form}; return; }
   if (L.form === undefined) L.form = m.form;
@@ -319,6 +354,14 @@ function syncDecals(m) {
   autoLayout(m);
   S.dl = {w:m.sw, h:m.sh, dbl, form:m.form};
 }
+/* надгробие на цветнике (вид сверху): лежит на боковых палках от подставки стелы вперёд и НЕ закрывает переднюю палку.
+   Берём самую большую плиту из прайса, которая помещается; если ни одна не подходит — свой размер */
+function slabFit(fb, ovh) {
+  const room = fb.l - FB_PL + FB_REST, wMax = fb.w - 4, wMin = fb.w - 2 * FB_PL + 4;
+  const ok = (P.plates || []).filter(p => p.l <= room && p.w <= wMax && p.w >= wMin).sort((a, b) => b.l * b.w - a.l * a.w);
+  return ok.length ? {l:ok[0].l, w:ok[0].w, t:ok[0].t, std:true} : {l:Math.max(30, Math.floor(room)), w:Math.max(20, fb.w - 10), std:false};
+}
+const slabRoom = fb => fb.l - FB_PL + FB_REST;
 function fitAll() {
   if (mon()) syncDecals(mon());
   const m = mon(); if (!m) return;
@@ -329,31 +372,30 @@ function fitAll() {
     if (!fb.auto) continue;
     fb.w = att.length > 1 && fb.attach ? Math.max(30, Math.round((tot - gap * (att.length - 1)) / att.length)) : Math.max(30, Math.round(tot));
     fb.lenMode = normLen(fb.lenMode); const sd = fbStd(fb.lenMode);
-    if (sd) { fb.l = sd[0]; if (!(att.length > 1 && fb.attach && sd[1] * att.length + gap > tot + 40)) fb.w = sd[1]; continue; }
+    if (sd) { fb.l = sd[0] + FB_PL; if (!(att.length > 1 && fb.attach && sd[1] * att.length + gap > tot + 40)) fb.w = sd[1]; continue; }
     if (fb.lenMode === 'plot') { const room = m.rot === 0 ? S.plot.d / 2 - (m.z + f.d / 2) : m.rot === 180 ? (m.z - f.d / 2) + S.plot.d / 2 : S.plot.w / 2 - Math.abs(m.x) - f.d / 2; fb.l = clamp(Math.floor((room - 10) / 5) * 5, 40, 300); }
-    else if (fb.lenMode !== 'custom') fb.l = +fb.lenMode;
+    else if (fb.lenMode !== 'custom') fb.l = +fb.lenMode + FB_PL;
     if (fb.fw) fb.w = fb.fw;
   }
-  const cov = S.objs.find(o => o.type === 'slab' && o.attach && !isDeco(o.stype) && (o.mode === 'cover' || o.mode === 'inner'));
+  const cov = S.objs.find(o => o.type === 'slab' && o.attach && (isDeco(o.stype) || o.mode === 'cover' || o.mode === 'inner'));
   if (cov) cov.mode = 'cover'; // плита всегда лежит на цветнике ступенькой
-  const ovh = cov && cov.auto && att[0] ? 3 : 0; // плита длиннее цветника на 3 см — цветник отступает от подставки, плита перекрывает зазор
+  const ovh = 0; // цветник стоит вплотную к подставке; плита 100 см на боковых палках 97 см опирается на переднюю палку на 3 см, как на фото каталога
   const totW = att.reduce((a, fb) => a + fb.w, 0) + gap * Math.max(0, att.length - 1); let cx = -totW / 2;
-  for (const fb of att) { if (fb.fx != null) { placeFront(fb, m, f.d / 2 + ovh + fb.l / 2, (fb.fx - 0.5) * m.sw); continue; } placeFront(fb, m, f.d / 2 + ovh + fb.l / 2, cx + fb.w / 2); cx += fb.w + gap; }
+  for (const fb of att) { if (fb.lx != null) { placeFront(fb, m, f.d / 2 + ovh + fb.l / 2, fb.lx); continue; } if (fb.fx != null) { placeFront(fb, m, f.d / 2 + ovh + fb.l / 2, (fb.fx - 0.5) * m.sw); continue; } placeFront(fb, m, f.d / 2 + ovh + fb.l / 2, cx + fb.w / 2); cx += fb.w + gap; }
   for (const sl of S.objs.filter(o => o.type === 'slab')) {
-    const fb = firstFb();
-    if (isDeco(sl.stype) && fb) { sl.mode = 'inner'; sl.w = fb.w - 2 * FB_PL; sl.l = fb.l - 2 * FB_PL; }
-    else if (sl.auto && fb) { if (sl.mode === 'cover') { sl.w = fb.w - 10; sl.l = fb.l + 3; /* плита лежит на цветнике: длиннее на 3 см, уже на 10 см */ } else if (sl.mode === 'half') { sl.w = fb.w - 2 * FB_PL; sl.l = Math.round((fb.l - 2 * FB_PL) / 2); } else { sl.w = fb.w - 2 * FB_PL; sl.l = fb.l - 2 * FB_PL; } }
+    const fb = att[sl.fbi || 0] || firstFb();
+    if (sl.auto && fb) { if (sl.mode === 'cover') { const z = slabFit(fb, ovh); sl.w = z.w; sl.l = z.l; if (z.t) sl.t = z.t; /* плита от подставки до передней палки: передняя палка открыта */ } else if (sl.mode === 'half') { sl.w = fb.w - 2 * FB_PL; sl.l = Math.round((fb.l - 2 * FB_PL) / 2); } else { sl.w = fb.w - 2 * FB_PL; sl.l = fb.l - 2 * FB_PL; } }
     if (sl.attach) {
-      if (fb) { sl.rot = fb.rot; let sh = 0; if (sl.mode === 'cover') sh = -(sl.l - fb.l) / 2; if (sl.mode === 'half') sh = -((fb.l - 2 * FB_PL) / 2 - sl.l / 2); const th = -fb.rot * Math.PI / 180; sl.x = fb.x + sh * Math.sin(th); sl.z = fb.z + sh * Math.cos(th); }
+      if (fb) { sl.rot = fb.rot; let sh = 0; if (sl.mode === 'cover') sh = sl.l / 2 - fb.l / 2 - ovh; if (sl.mode === 'half') sh = -((fb.l - 2 * FB_PL) / 2 - sl.l / 2); const th = -fb.rot * Math.PI / 180; sl.x = fb.x + sh * Math.sin(th); sl.z = fb.z + sh * Math.cos(th); }
       else placeFront(sl, m, f.d / 2 + sl.l / 2);
     }
   }
-  for (const a of S.objs) if (isFrame(a)) fitFrame(a, m, a.attach); else if (isSide(a) && a.attach) fitSide(a, m);
+  for (const a of S.objs) if (isFrame(a)) fitFrame(a, m, a.attach); else if (isSide(a) && a.attach) fitSide(a, m); else if (isPart(a) && a.attach) fitPart(a, m);
 }
 
 
 /* ---------------- architecture: columns, portals, arches, kiots, balustrades ---------------- */
-const ARCH_K = [['pillar', 'Пилон-вставка у стелы'], ['cross', 'Крест у стелы'], ['column', 'Колонна'], ['portal', 'Портал (рама)'], ['arch', 'Арка'], ['kiot', 'Киот с куполом'], ['balustrade', 'Балюстрада']];
+const ARCH_K = [['pillar', 'Пилон-вставка у стелы'], ['post', 'Пилон отдельный'], ['cross', 'Крест у стелы'], ['column', 'Колонна'], ['portal', 'Портал (рама)'], ['arch', 'Арка'], ['kiot', 'Киот с куполом'], ['balustrade', 'Балюстрада']];
 const COL_ST = [['square', 'Квадратные'], ['round', 'Круглые'], ['turned', 'Точёные (балясины)']];
 const ARCH_DEF = {
   column: () => ({c:22, h:180, col:'square', attach:false, auto:false}),
@@ -362,13 +404,22 @@ const ARCH_DEF = {
   kiot: () => ({c:20, col:'turned', attach:true, auto:true}),
   balustrade: () => ({c:14, h:70, len:150, col:'turned', attach:false, auto:false}),
   pillar: () => ({w:16, c:16, side:'l', attach:true, auto:true}),
+  post: () => ({v:Math.max(0, (P.pylons || []).findIndex(e => e[0] === 65)), stone:'ua_leznik', attach:false, auto:false}),
   cross: () => ({w:50, c:12, side:'l', ctype:'latin', attach:true, auto:true})
 };
+const postSz = o => (P.pylons || [])[o.v] || (P.pylons || [])[0] || [65, 10, 15, 0];   // [высота, ширина, толщина, цена]
 const isFrame = o => o.type === 'arch' && ['portal', 'arch', 'kiot'].includes(o.kind);
 const isSide = o => o.type === 'arch' && ['pillar', 'cross'].includes(o.kind);
+const isPart = o => o.type === 'arch' && o.kind === 'part'; // деталь комплекса с контуром по фото каталога
+function fitPart(o, m) { placeFront(o, m, (o.prof === 'bed' ? monFoot(m).d / 2 : 0) + (o.lz || 0), o.lx || 0); }
+const partY = o => o.prof === 'bed' ? (firstFb() ? firstFb().fh || FB_H : FB_H) : (mon() && mon().baseOn ? mon().bh : 0) + (o.ly || 0);
+function partBox(o) { if (o.prof === 'stack') { const w = Math.max(...o.pts.map(b => b[0])), d = Math.max(...o.pts.map(b => b[2])); return {x0:-w / 2, x1:w / 2, z0:-d / 2, z1:d / 2, h:Math.max(...o.pts.map(b => b[3] + b[1]))}; }
+  const xs = o.pts.map(p => p[0]), ys = o.pts.map(p => p[1]), b = {x0:Math.min(...xs), x1:Math.max(...xs)}; return o.prof === 'front' ? Object.assign(b, {z0:-o.c / 2, z1:o.c / 2, h:Math.max(...ys)}) : Object.assign(b, {z0:Math.min(...ys), z1:Math.max(...ys), h:o.c}); }
+function partHit(o, x, z) { const a = o.rot * Math.PI / 180, dx = x - o.x, dz = z - o.z; return inPoly(o.pts, dx * Math.cos(a) - dz * Math.sin(a), dx * Math.sin(a) + dz * Math.cos(a)); }
 const CROSS_T = [['latin', 'Латинский'], ['orth', 'Православный (с косой перекладиной)'], ['flared', 'Расширенные концы']];
 const SIDE_T = [['l', 'Слева от стелы'], ['r', 'Справа от стелы'], ['c', 'По центру (сквозь стелу)']];
-const baseTop = () => { const m = mon(); return m && m.baseOn ? m.bh : 0; };
+const stelaY = m => (m.baseOn ? m.bh : 0) + (m.sy || 0); // низ стелы над землёй (подставка + промежуточная деталь комплекса)
+const baseTop = () => { const m = mon(); return m ? stelaY(m) : 0; };
 function fitSide(o, m) { // pillar / cross standing on the base next to (or through) the stela
   if (o.auto !== false) {
     if (o.kind === 'pillar') { o.h = o.hk ? Math.round(m.sh * o.hk) : m.sh + 12; o.w = o.pw || (o.side === 'c' ? 14 : 16); }
@@ -379,9 +430,9 @@ function fitSide(o, m) { // pillar / cross standing on the base next to (or thro
   const lx = o.side === 'c' ? 0 : (o.side === 'r' ? 1 : -1) * (m.sw / 2 + half + (o.kind === 'pillar' ? 0 : 1) - (o.ov || 0));
   placeFront(o, m, dz, lx);
 }
-const archName = o => (ARCH_K.find(k => k[0] === o.kind) || ARCH_K[0])[1].replace(' (рама)', '');
+const archName = o => isPart(o) ? o.pn : (ARCH_K.find(k => k[0] === o.kind) || ARCH_K[0])[1].replace(' (рама)', '');
 const topK = o => o.kind === 'arch' && o.top === 'ogee' ? 1.3 : 1;
-function monHeight(m) { return (m.baseOn ? m.bh : 0) + m.sh; }
+function monHeight(m) { return stelaY(m) + m.sh; }
 function archDims(o) { // spring height of arches, outer radius etc.
   const r = o.w / 2, R = r + o.c, k = topK(o);
   if (o.kind === 'portal') return {r, R, hc:Math.max(40, o.h - 20)};
@@ -412,11 +463,24 @@ function column(h, c, st, M) {
 }
 function ogeeY(a, ρ, k) { return ρ * (Math.sqrt(Math.max(0, 1 - a * a)) + (k - 1) * Math.pow(Math.max(0, 1 - a / 0.38), 2)); }
 function arcPts(ρ, k, rev, N = 40) { const p = []; for (let i = 0; i <= N; i++) { const t = rev ? 1 - i / N : i / N, ang = Math.PI * (1 - t), x = ρ * Math.cos(ang), a = Math.abs(x) / ρ; p.push([x, k > 1 ? ogeeY(a, ρ, k) : ρ * Math.sin(ang)]); } return p; }
+const TRIM = {gold:() => mat('trimGold', {color:lin(0xe0b04a), metalness:0.85, roughness:0.3, envMapIntensity:1.1}), silver:() => mat('trimSilver', {color:lin(0xd6d9db), metalness:0.6, roughness:0.35}), groove:() => mat('trimGroove', {color:0x050505, roughness:0.95, envMapIntensity:0.05, polygonOffset:true, polygonOffsetFactor:-8, polygonOffsetUnits:-8}), line:() => mat('trimLine', {color:lin(0x646a64), roughness:0.8, envMapIntensity:0.2, polygonOffset:true, polygonOffsetFactor:-6, polygonOffsetUnits:-6})};
+function addTrim(g, t, z) { // накладной крест, паз, линия на лицевой стороне
+  const M = TRIM[t.m] ? TRIM[t.m]() : stoneMat(t.m), flat = t.m === 'groove' || t.m === 'line', d = flat ? 0.12 : 1, q = new THREE.Group(); q.position.set(t.x || 0, t.y || 0, z + d / 2 + 0.03); q.add(prism(t.pts, d, M, flat ? 0 : 0.15)); if (t.m === 'groove') { const e = prism(t.pts, 0.08, TRIM.line(), 0); e.position.set(0.3, -0.3, -0.03); q.add(e); } g.add(q);
+  if (t.christ) { const h = t.h, w = t.w, ay = h * 0.75, sp = (r, x, y, sx = 1, sy = 1) => { const m = new THREE.Mesh(new THREE.SphereGeometry(r, 14, 10), M); m.scale.set(sx, sy, 0.8); m.position.set(x, y, d / 2 + r * 0.5); q.add(m); };
+    sp(h * 0.026, 0, ay + h * 0.03); sp(h * 0.034, 0, ay - h * 0.07, 1, 2.1); sp(h * 0.024, h * 0.006, ay - h * 0.2, 1, 3.4); sp(h * 0.016, 0, ay - h * 0.31, 1, 2.8);
+    for (const sx of [-1, 1]) { const a = new THREE.Mesh(new THREE.CylinderGeometry(h * 0.011, h * 0.014, w * 0.42, 8), M); a.rotation.z = Math.PI / 2 + sx * 0.16; a.position.set(sx * w * 0.21, ay - h * 0.005, d / 2 + h * 0.012); q.add(a); } }
+}
 function buildArch(g, o) {
+  if (isPart(o)) { const M = stoneMat(partStone(o).id), y = partY(o), q = new THREE.Group(); q.position.y = y; g.add(q);
+    if (o.prof === 'front') { q.add(prism(o.pts, o.c, M, 0.45)); for (const t of o.trim || []) addTrim(q, t, o.c / 2); }
+    else if (o.prof === 'stack') for (const [w, h, d, yy] of o.pts) q.add(sbox(w, h, d, M, 0, yy + h / 2, 0, 0.3));
+    else q.add(footPrism(o.pts, o.c, M, 0.5));
+    return; }
   const M = stoneMat(partStone(o).id), c = o.c;
   if (o.kind === 'pillar') { const y0 = o.attach ? baseTop() : 0, d = mon().st + (o.side === 'c' ? 1.2 : 4); g.add(sbox(o.w, o.h, d, M, 0, y0 + o.h / 2, 0, 0.8));
     if (o.ctop) { const Hc = Math.round(o.h * 0.45), t = 6, Mc = stoneMat(o.ctop); g.add(sbox(t, Hc, t, Mc, 0, y0 + o.h + Hc / 2, 0, 0.4), sbox(Math.round(Hc * 0.6), t, t, Mc, 0, y0 + o.h + Hc * 0.7, 0, 0.4)); }
     return; }
+  if (o.kind === 'post') { const [h, w, t] = postSz(o); g.add(sbox(w, h, t, M, 0, h / 2, 0, 0.6)); return; }
   if (o.kind === 'cross') {
     const y0 = o.attach ? baseTop() : 0, t = o.c, d = o.side === 'c' ? mon().st + 1.2 : 8, H = o.h, sp = o.w, mid = o.side === 'c' && o.attach, top = mid ? Math.min(H - 25, mon().sh) : 0, Lt = H - top, ay = y0 + top + Lt * (mid ? 0.55 : 0.72) * (mid ? 1 : 1);
     if (o.ctype === 'flared') { // arms widening to the ends
@@ -463,8 +527,12 @@ function buildArch(g, o) {
   bell.position.y = hs + r - 16; bell.castShadow = true; g.add(bell);
   const rope = new THREE.Mesh(new THREE.BoxGeometry(0.6, 7, 0.6), gold); rope.position.y = hs + r - 3; g.add(rope);
 }
+// деталь комплекса: для камня из прайса — цена прайса, для другого камня — пропорция коэффициентов (все цветные камни стоят одинаково)
+function partPrice(o) { const s = partStone(o), k = x => x.kb || x.k || 1, s0 = o.stone0 ? stoneOf(o.stone0) : stoneOf('ua_gabbro'), r = k(s) / k(s0); if (r > 1.5 && o.plc) return {p:o.plc, est:false}; if (r < 0.7 && o.plg) return {p:o.plg, est:false}; return {p:o.pl * r, est:Math.abs(r - 1) > 0.001}; }
 function archItems(o, add, s) {
+  if (isPart(o)) { const q = partPrice(o); add(`${o.pn} ${o.pd} см, ${s.n.toLowerCase()}`, q.p, q.est); return; }
   if (o.kind === 'pillar') { const q = pylonPrice(o.h, o.w, s); add(`Пилон ${o.h}×${o.w}×8 см, ${s.n.toLowerCase()}`, q.p, q.est); return; }
+  if (o.kind === 'post') { const [h, w, t] = postSz(o), q = pylonPrice(h, w, s); add(`Пилон ${h}×${w}×${t} см, ${s.n.toLowerCase()}`, q.p, q.est); return; }
   if (o.kind === 'cross') { add(`Крест «${(CROSS_T.find(t => t[0] === o.ctype) || CROSS_T[0])[1].toLowerCase()}» ${o.h}×${o.w} см, ${s.n.toLowerCase()}`, P.archP.crossM * o.h / 100 * (o.ctype === 'latin' ? 1 : 1.3) * s.k, true); return; }
   const A = P.archP, k = s.k, cs = (o.c / 20) * (o.c / 20), rk = o.col === 'square' ? 1 : A.roundK, col = h => A.colM * h / 100 * cs * rk * k;
   const cn = ({square:'квадратные', round:'круглые', turned:'точёные'})[o.col] || 'квадратные', sn = s.n.toLowerCase();
@@ -492,23 +560,27 @@ function stelaRaw(w, h, t) {
 }
 // крупные изделия из цветного камня: точные цены из прайса «Декоративные элементы, январь 2026», иначе коэффициент kb
 function bigStone(kind, key, raw, s) {
-  const ex = ((P.stoneExact || {})[s.id] || {})[kind]; if (ex && ex[key] != null) return {p:ex[key], est:false};
+  const ex = ((P.stoneExact || {})[s.pid || s.id] || {})[kind]; if (ex && ex[key] != null) return {p:ex[key], est:false};
   const kb = s.kb || s.k; return {p:raw.p * kb, est:raw.est || !!s.est || (!!s.kb && kb !== 1)};
 }
 function pylonPrice(h, w, s) {
-  const T = P.pylons || [], e = T.find(r => r[0] === h && r[1] === w), inStone = s.id === 'ua_leznik' || s.id === 'ua_pokost';
+  const T = P.pylons || [], e = T.find(r => r[0] === h && r[1] === w), inStone = (s.pid || s.id) === 'ua_leznik' || s.id === 'ua_pokost';
   const p = e ? e[3] : interpBy(T.map(r => ({x:r[0] * r[1], p:r[3]})), r => r.x, h * w);
   return inStone ? {p, est:!e} : {p:p * (s.kb || s.k) / 3.5, est:true};
 }
-function stelaPrice(o) { const l = Math.max(o.sw, o.sh), s = Math.min(o.sw, o.sh); return isDbl(o.form) ? stelaRaw(s, l, o.st) : stelaRaw(o.sw, o.sh, o.st); }
+function stelaPrice(o) { const tw = SH[o.form] && SH[o.form].two; if (tw) { const w = Math.round(o.sw * tw[0] / (SH[o.form].ar * tw[1])), r = stelaRaw(w, o.sh, o.st); return {p:2 * r.p, est:r.est}; } const l = Math.max(o.sw, o.sh), s = Math.min(o.sw, o.sh); return isDbl(o.form) ? stelaRaw(s, l, o.st) : stelaRaw(o.sw, o.sh, o.st); }
+// надбавка «с резн.» из прайса комплексов: разница между аркой с резьбой и простой аркой того же размера
+const CX_CARVE = {gx107:[23800, 25400], gx109:[23800, 25400], gx108:[9000, 9000], gx110:[9000, 9000], gx11:[3800, 3800], gx112:[3000, 3000], gx39:[14800, 16400]};
+function cxCarve(o) { const c = CX_CARVE[o.form] || [14800, 16400], q = SH[o.form].two ? 2 : 1; return q * c[o.sh >= 120 ? 1 : 0]; }
 function carvePrice(o) { const c = P.carve[o.form] || (isExF(o.form) ? P.exCarve : null); if (!c) return 0; const l = Math.max(o.sw, o.sh), s = Math.min(o.sw, o.sh); return c[(l >= 120 && s >= 60 && o.st >= 8) ? 1 : 0]; }
 function baseRaw(l, w, h) { const e = P.base.find(e => e.l === l && e.w === w && e.h === h); if (e) return {p:e.p, est:false}; return {p:interpBy(P.base, e => e.l*e.w*e.h, l*w*h), est:true}; }
-/* цветник = 4 палки: 2 длинные во всю длину + 2 короткие между ними (у «открытого» — 3). У каждой своя длина, высота, толщина */
+/* цветник = 4 палки (у «открытого» — 3). Передняя палка стоит СНАРУЖИ — во всю ширину, перед концами боковых;
+   боковые — длина цветника минус передняя палка; задняя (у памятника) — между боковыми. Надгробие лежит на боковых и не закрывает переднюю */
 function fbSticks(o) {
   if (o.sk && o.sk.length) return o.sk;
-  const H = o.fh || FB_H, t = FB_PL, sh = Math.max(10, o.w - 2 * t);
-  const d = [{n:'Левая', l:o.l, h:H, t}, {n:'Правая', l:o.l, h:H, t}, {n:'Передняя', l:sh, h:H, t}];
-  if (o.ftype !== 'open') d.push({n:'Задняя (у памятника)', l:sh, h:H, t});
+  const H = o.fh || FB_H, t = FB_PL, sh = Math.max(10, o.w - 2 * t), ln = Math.max(10, o.l - t);
+  const d = [{n:'Левая', l:ln, h:H, t}, {n:'Правая', l:ln, h:H, t}, {n:'Передняя (снаружи, во всю ширину)', l:Math.max(10, o.w), h:H, t}];
+  if (o.ftype !== 'open') d.push({n:'Задняя (у памятника, между боковыми)', l:sh, h:H, t});
   return d;
 }
 function stickPrice(s) {
@@ -530,6 +602,8 @@ function fbRaw(l, w) {
   return {p:interpBy(P.flowerbeds, e => e.l + e.w, a + b), est:true};
 }
 function slabRaw(l, w, t) { const a = Math.max(l, w), b = Math.min(l, w); const e = P.plates.find(e => e.l === a && e.w === b && e.t === t); if (e) return {p:e.p, est:false}; return {p:interpBy(P.plates, e => e.l*e.w*e.t, a*b*t), est:true}; }
+const formTxt = f => (SH[f] || {}).cxo ? 'по форме комплекса' : isCross(f) ? crossName(f) : FZ(f) ? fzName(f).replace(/^ЧПУ\s*/, '') : fTitle(f);
+const gfxNo = d => d.cat === 'g' && d.n === 97 ? '«Ноты» (не из каталога)' : '№' + d.n;
 function gfxPrice(d) { const r = P.gfxPrice[d.cat].find(r => d.n >= r[0] && d.n <= r[1]) || P.gfxPrice[d.cat][0]; const big = d.cat === 'g' && Math.max(d.w, d.w * d.ar) > 20; return r[big ? 3 : 2]; }
 const letters = s => s.replace(/\s/g, '').length;
 function fencePosts() { const st = Math.max(20, S.fence.step); return 2 * (Math.ceil(S.plot.w / st) + Math.ceil(S.plot.d / st)); }
@@ -540,22 +614,22 @@ function tileArea() {
 }
 function objItems(o) {
   const out = [];
-  const add = (n, p, est) => { if (p > 0) out.push({n, p, est:!!est}); };
+  const add = (n, p, est) => { if (p > 0) out.push({n, p:est ? Math.round(p / 10) * 10 : p, est:!!est}); };   // ориентировочные цены — без копеечной точности
   const ps = (f = 'stone') => partStone(o, f);
   switch (o.type) {
     case 'monument': {
       const s1 = ps('stS'), r = stelaPrice(o);
       if (NM(o.form)) { const np = (P.nmPrice || {})[o.form] || 0; add(`${nmTitle(o.form)}, ${isDbl(o.form) ? o.sw + '×' + o.sh : o.sh + '×' + o.sw}×${o.st} см${np ? '' : ' — цена по запросу'}`, np, !np); }
       else add(`${FZ(o.form) ? 'Стела под фрезеровку ' + fzName(o.form) : /^k/.test(o.form) ? crossName(o.form) : GEN[o.form] ? 'Стела «' + GEN[o.form].name.toLowerCase() + '»' : isExF(o.form) ? 'Стела ' + exName(o.form).toLowerCase() : 'Стела №' + o.form}, ${isDbl(o.form) ? o.sw + '×' + o.sh : o.sh + '×' + o.sw}×${o.st} см, ${s1.n.toLowerCase()}`, ...(q => [q.p, q.est || /^k/.test(o.form)])(bigStone('stela', `${o.sh}x${o.sw}x${o.st}`, r, s1)));
-      if (NM(o.form)) {} else if (FZ(o.form)) add(`Фрезерная работа (ЧПУ), модель №${SH[o.form].fz}${P.frezMode === 'opt' ? ' (опт)' : ''}`, fzPrice(o.form)); else if (GEN[o.form]) add(`Фигурная резка: ${GEN[o.form].name.toLowerCase()}`, genCut(o.form), true); else if (o.form === 'k0') add('Резьба: православный крест (IC XC, рельеф)', carvePrice(o), true); else if (isExF(o.form)) add(`Фигурная резка и резьба: ${exName(o.form).toLowerCase()}`, carvePrice(o), true); else add(`Художественная резьба, модель №${o.form}`, carvePrice(o));
-      if (isDbl(o.form) && !NM(o.form) && !FZ(o.form)) add('Двойная горизонтальная стела', P.doubleSurcharge, true);
+      if (NM(o.form)) {} else if (FZ(o.form)) { const fp = fzPrice(o.form), fn = SH[o.form].fzn ? `3D-модель «${SH[o.form].fzn}»` : `модель №${SH[o.form].fz}`; if (fp > 0) add(`Фрезерная работа (ЧПУ), ${fn}${P.frezMode === 'opt' ? ' (опт)' : ''}`, fp); else out.push({n:`Фрезерная работа (ЧПУ), ${fn} — цена по запросу`, p:0, est:true}); } else if (GEN[o.form] && GEN[o.form].cxo) { const c = cxCarve(o); if (c > 0) add('Резьба контура стелы (по прайсу комплексов)', c, true); } else if (GEN[o.form]) add(`Фигурная резка: ${GEN[o.form].name.toLowerCase()}`, genCut(o.form), true); else if (o.form === 'k0') add('Резьба: православный крест (IC XC, рельеф)', carvePrice(o), true); else if (isExF(o.form)) add(`Фигурная резка и резьба: ${exName(o.form).toLowerCase()}`, carvePrice(o), true); else add(`Художественная резьба, модель №${o.form}`, carvePrice(o));
+      if (isDbl(o.form) && !NM(o.form) && !FZ(o.form) && !SH[o.form].two) add('Двойная горизонтальная стела', P.doubleSurcharge, true);
       if (o.polS) add('Полировка фасок стелы', P.polish.stela);
       if (o.cut) add(`Прорезь насквозь: ${tOf(CUT_T, o.cut)[1].toLowerCase()}`, P.cutHole, true);
       if (o.baseOn) { const s2 = ps('stB'), b = baseRaw(o.bl, o.bw, o.bh), bt = tOf(BASE_T, o.btype); add(`Подставка «${bt[1].toLowerCase()}» ${o.bl}×${o.bw}×${o.bh} см, ${s2.n.toLowerCase()}`, ...(q => [q.p * (1 + bt[2]), q.est || bt[2] !== 0])(bigStone('base', `${o.bl}x${o.bw}x${o.bh}`, b, s2))); if (o.polB) add('Полировка фасок подставки', P.polish.base); if (o.shelf) { const s3 = stoneOf(o.shelf), sb = slabRaw(o.bl + 12, o.bw + 10, 5); add(`Полка-плита на подставку ${o.bl + 12}×${o.bw + 10}×5 см, ${s3.n.toLowerCase()}`, sb.p * s3.k, true); } }
       break; }
-    case 'flowerbed': { const s = ps(), round = o.ftype === 'round' || o.ftype === 'arch', r = round ? fbRaw(o.l, o.w) : fbStickPrice(o), ft = tOf(FB_T, o.ftype), hk = round ? (o.fh || 10) / 10 : 1; add(`Цветник «${ft[1].toLowerCase()}» ${o.l}×${o.w} см${r.sticks ? ' (' + r.sticks + ')' : ''}${hk !== 1 ? ', высота ' + o.fh + ' см' : ''}, ${s.n.toLowerCase()}`, ...(q => [q.p * (1 + ft[2]) * hk, q.est || ft[2] !== 0 || hk !== 1])(bigStone('fb', `${Math.max(o.l, o.w)}x${Math.min(o.l, o.w)}`, r, s))); if (o.ftype === 'posts') add('Угловые столбики (кубик 20/20/20), 4 шт.', 4 * P.cubes[1].p * s.k, s.est); if (o.pol) add('Полировка фасок цветника', P.polish.flowerbed); break; }
+    case 'flowerbed': { const s = ps(), round = o.ftype === 'round' || o.ftype === 'arch', r = round ? fbRaw(o.l, o.w) : fbStickPrice(o), ft = tOf(FB_T, o.ftype), hk = round ? (o.fh || 10) / 10 : 1; add(`Цветник «${ft[1].toLowerCase()}» ${fbDim(o)}${r.sticks ? ' (' + r.sticks + ')' : ''}${hk !== 1 ? ', высота ' + o.fh + ' см' : ''}, ${s.n.toLowerCase()}`, ...(q => [q.p * (1 + ft[2]) * hk, q.est || ft[2] !== 0 || hk !== 1])(bigStone('fb', `${Math.max(o.l, o.w)}x${Math.min(o.l, o.w)}`, r, s))); if (o.ftype === 'posts') add('Угловые столбики (кубик 20/20/20), 4 шт.', 4 * P.cubes[1].p * s.k, s.est); if (o.pol) add('Полировка фасок цветника', P.polish.flowerbed); break; }
     case 'slab': { const s = ps(), r = slabRaw(o.l, o.w, o.t), st = tOf(SLAB_T, o.stype); if (isDeco(o.stype)) { add(`Декоративная плита ${DECO[o.stype].replace('Декоративная ', '').toLowerCase()} ${o.l}×${o.w}×${o.t} см, ${s.n.toLowerCase()}`, bigStone('slab', '', r, s).p * decoCover(o.stype) * (P.decoK || 1.25), true); if (o.pol) add('Полировка фасок плиты', P.polish.slab); break; } add(`Надгробие «${st[1].toLowerCase()}» ${o.l}×${o.w}×${o.t} см, ${s.n.toLowerCase()}`, ...(q => [q.p * (1 + st[2]), q.est || st[2] !== 0])(bigStone('slab', `${Math.max(o.l, o.w)}x${Math.min(o.l, o.w)}x${o.t}`, r, s))); if (o.pol) add('Полировка фасок плиты', P.polish.slab); break; }
-    case 'vase': { const v = P.vases[o.v]; add(v.n, v.p); if (o.ped) add('Постамент под вазу (кубик 20/20/20)', P.cubes[1].p * ps().k, ps().est); break; }
+    case 'vase': { const v = P.vases[o.v]; if (o.free) out.push({n:`${v.n}, ${ps().n.toLowerCase()} — как на фото, цены в прайсе комплекса нет`, p:0, est:true}); else add(v.n, v.p); if (o.ped) add('Постамент под вазу (кубик 20/20/20)', P.cubes[1].p * ps().k, ps().est); break; }
     case 'lamp': { const v = P.lamps[o.v]; add(v.n, v.p); break; }
     case 'cube': { const s = ps(), v = P.cubes[o.v]; add(`Кубик ${v.s}`, v.p * s.k, s.est); break; }
     case 'book': { const s = ps(), v = P.books[o.v]; add(v.n, v.p * s.k, s.est); break; }
@@ -570,26 +644,71 @@ function armTwice(b, ask, fn) { // защита от случайного наж
   if (b._arm) { clearTimeout(b._arm); b._arm = 0; b.classList.remove('warn'); fn(); return; }
   const t0 = b.textContent; b.textContent = ask; b.classList.add('warn'); b._arm = setTimeout(() => { b._arm = 0; b.textContent = t0; b.classList.remove('warn'); }, 3500);
 }
+/* ---------------- комплексы из прайса «Декоративные элементы, январь 2026» ----------------
+   Комплекс собирается в 3D из примера каталога, размеры — из прайса. Пока часть комплекса не тронута, её цена = строки прайса;
+   если клиент поменял часть (камень, размер, вазу…), цена этой части пересчитывается по обычным правилам. */
+const CX = window.CX || [];
+const CX_G = {stela:'Памятник', base:'Памятник', color:'Памятник', extra:'Памятник', fb:'Цветник и плита', slab:'Цветник и плита', vase:'Декор', lamp:'Декор', cube:'Декор'};
+function cxLineCat(n, idx, st) {
+  if (idx === 0 || (idx === 1 && /^арка, габбро/i.test(n))) return 'stela'; // №32: две арки
+  if (/полировка фасок|широкая фаска|накладной|латунь/i.test(n)) return 'extra';
+  if (/^цветник/i.test(n)) return 'fb'; if (/^надгробная плита/i.test(n)) return 'slab'; if (/^ваза/i.test(n)) return 'vase'; if (/^лампадка/i.test(n)) return 'lamp'; if (/^кубик/i.test(n)) return 'cube';
+  if (/^подставка, габбро/i.test(n) && !st.base) { st.base = true; return 'base'; }
+  return 'color';
+}
+function itemCat(o, it) {
+  if (o.type === 'monument') return /^Подставка|подставки$/.test(it.n) ? 'base' : /^Полка-плита/.test(it.n) ? 'color' : o.cxSt || 'stela';
+  if (isPart(o)) return o.cat || 'color';
+  return ({arch:'color', flowerbed:'fb', slab:'slab', vase:'vase', lamp:'lamp', cube:'cube'})[o.type] || 'misc';
+}
+function cxSigs() { const g = {}; for (const o of S.objs) for (const it of objItems(o)) { const c = itemCat(o, it); (g[c] = g[c] || []).push(it.n + '=' + Math.round(it.p)); } const r = {}; for (const c in g) r[c] = g[c].join('|'); return r; }
+const cxCur = () => { const c = S.cx && CX.find(x => x.id === S.cx.id); return c && c.vars[S.cx.vi] ? {C:c, V:c.vars[S.cx.vi]} : null; };
+function cxLinesByCat(V) { const st = {}, r = {}; V.lines.forEach((l, i) => { const c = cxLineCat(l[0], i, st); (r[c] = r[c] || []).push(l); }); return r; }
+const cxDims = sz => String(sz).split(/[\/хx×]/).map(Number).filter(n => n > 0);
+function applyComplex(id, vi) {
+  const C = CX.find(x => x.id === id), mk = C && (window.CXB || {})[id]; if (!mk) return; const V = C.vars[vi] || C.vars[0], ix = C.vars.indexOf(V), B = mk(ix), L = cxLinesByCat(V);
+  applyConfig({form:B.form, size:B.size, fb:[], pw:B.beds && B.beds.length > 1 ? 280 : 200, pd:240}, true);
+  const m = mon(), b = L.base && cxDims(L.base[0][1]);
+  Object.assign(m, {sx:B.sx || 0, sy:B.sy || 0, sz:B.sz || 0, trim:B.trim || null, trim0:[B.size[0], B.size[1]], bush:B.bush || null, cxSt:B.cxSwap ? 'color' : null, baseOn:true, autoBase:false, stS:null, stB:null}, b && b.length === 3 ? {bl:b[0], bw:b[1], bh:b[2]} : {});
+  const add = o => { const q = Object.assign({id:uid++, x:0, z:0, rot:0, stone:null, pol:false, fancy:false, v:0}, o); S.objs.push(q); return q; };
+  const f = L.fb && cxDims(L.fb[0][1]), p = L.slab && cxDims(L.slab[0][1]), sn = n => /лезник/i.test(n) ? 'ua_leznik' : /покост/i.test(n) ? 'ua_pokost' : null, fr = m.bw / 2;
+  if (f && f.length >= 2) (B.beds || [0]).forEach((lx, i) => { // длина в прайсе — боковая палка, передняя палка снаружи
+    add({type:'flowerbed', ftype:'classic', fh:10, w:f[1], fw:f[1], l:f[0] + FB_PL - (p ? FB_REST : 0), lx, auto:true, lenMode:'custom', attach:true, fill:'grass'});
+    if (p && p.length === 3) add({type:'slab', stype:'flat', mode:'cover', fbi:i, auto:false, attach:true, l:p[0], w:p[1], t:p[2], stone:B.slabStone || sn(L.slab[0][0])});
+  });
+  for (const q of B.parts || []) add(Object.assign({type:'arch', kind:'part', attach:true, auto:false}, JSON.parse(JSON.stringify(q)), {stone0:q.stone || null}));
+  fitAll();
+  const at = q => { const z = q.front != null ? fr + q.front : q.lz || 0; return {x:m.x + (q.lx || 0), z:m.z + z, attach:q.front == null}; };
+  if (B.cube) add(Object.assign({type:'cube', v:B.cube.v}, at(B.cube)));
+  for (const q of B.vases || []) add(Object.assign({type:'vase', v:q.v, ped:false, fl:q.fl || 'none', stone:q.stone || null}, at(q), q.free ? {free:1, vh:q.h} : {}));
+  for (const q of B.lamps || []) add(Object.assign({type:'lamp', v:q.v}, at(q)));
+  S.decals = (B.dlay || []).map(([k, fx, fy, v, t, col]) => k === 'g' ? {id:uid++, kind:'gfx', cat:'g', n:t, w:v, ar:col, cx:+(m.sw * fx).toFixed(1), cy:+(m.sh * fy).toFixed(1), rot:0, def:1} : k === 'r' ? {id:uid++, kind:'portrait', cx:+(m.sw * fx).toFixed(1), cy:+(m.sh * fy).toFixed(1), w:v, h:Math.round(v * 1.3), rot:0, shape:'rect', pt:'portrait', src:null} : {id:uid++, kind:'text', role:k === 'e' ? 'text' : 'metrika', text:t, font:col ? 'Old Standard TT' : 'PT Serif', color:col ? 'gold' : 'auto', fs:v, cx:+(m.sw * fx).toFixed(1), cy:+(m.sh * fy).toFixed(1), rot:0, cut:false});
+  S.back = []; delete S.decNone; S.dl = {w:m.sw, h:m.sh, dbl:isDbl(m.form), form:m.form};
+  fitAll();
+  S.cx = {id, vi:ix, sig:cxSigs()}; commit(); setView('cx');
+}
 function priceItems() {
   const groups = [['Памятник',[]],['Цветник и плита',[]],['Благоустройство',[]],['Декор',[]],['Оформление',[]]];
   const G = n => groups.find(g => g[0] === n)[1];
   const gOf = {monument:'Памятник', flowerbed:'Цветник и плита', slab:'Цветник и плита', table:'Благоустройство', bench:'Благоустройство'};
-  for (const o of S.objs) G(o.type === 'arch' ? (o.kind === 'balustrade' ? 'Благоустройство' : 'Памятник') : gOf[o.type] || 'Декор').push(...objItems(o));
+  const cx = cxCur(), cxL = cx ? cxLinesByCat(cx.V) : null, cxNow = cx ? cxSigs() : null, keep = c => !cx || !cxL[c] || cxNow[c] !== S.cx.sig[c]; // keep = считать по деталям
+  for (const o of S.objs) G(o.type === 'arch' ? (o.kind === 'balustrade' ? 'Благоустройство' : 'Памятник') : gOf[o.type] || 'Декор').push(...objItems(o).filter(it => keep(itemCat(o, it))));
+  if (cx) for (const c in cxL) if (c === 'extra' || !keep(c)) G(CX_G[c] || 'Памятник').push(...cxL[c].map(l => ({n:`${l[0]}${l[1] ? ' ' + l[1] + (/х/.test(l[1]) || /^\d+$/.test(l[1]) ? ' см' : ' см') : ''} — ${cx.C.name}`, p:l[2], cx:1})));
   if (S.fence.on) { const tp = S.fence.type || 'posts', n = fencePosts(), p = P.posts[S.fence.post] || P.posts[0], s = partStone(S.fence); G('Благоустройство').push({n:`Ограда: ${p.n.toLowerCase()}, ${n} шт.`, p:n * p.p * s.k, est:!!s.est}); if (S.fence.ball || ['o2', 'o3', 'o4'].includes(tp)) G('Благоустройство').push({n:`Шары на столбики, ${n} шт.`, p:n * P.ball}); if (tp !== 'posts') { const L = fenceLen(), ft = FENCE_T.find(t => t[0] === tp); G('Благоустройство').push({n:`${ft[1]}, ${L.toFixed(1).replace('.', ',')} пог. м`, p:L * ((P.fenceM || {})[tp] || 8000), est:true}); } }
   if (S.mplate && S.mplate !== 'none') G('Благоустройство').push({n:`Плиты установочные 2 шт. (${MP_W}×${MP_D}×${MP_H} см, рисунок «${S.mplate === 'brick' ? 'кирпич' : 'плитка'}»)`, p:P.mountPlate || 0});
   if (S.surface === 'tiles') { const a = tileArea(); G('Благоустройство').push({n:`Плитка (Индия), ${a.toFixed(2).replace('.', ',')} м²`, p:a * P.tileM2}); }
   const E = G('Оформление');
   for (const [arr, sfx] of [[S.decals, ''], [S.back || [], ' — тыльная сторона']]) {
-    let metr = false, cut = 0, let20 = 0, paint = 0; const part = [];
+    let metr = false, let20 = 0, paint = 0; const part = [], cuts = [];
     for (const d of arr) {
-      if (d.kind === 'text') { if (d.role === 'metrika') { if (d.cut) cut += letters(d.text); else metr = true; } else let20 += letters(d.text); if (txtColor(d, mon()) !== '#e9e5dc' && txtColor(d, mon()) !== '#f3eee3') paint += letters(d.text); }
+      if (d.kind === 'text') { if (d.cut) cuts.push(d); else if (d.role === 'metrika') metr = true; else let20 += letters(d.text); if (txtColor(d, mon()) !== '#e9e5dc' && txtColor(d, mon()) !== '#f3eee3') paint += letters(d.text); }
       else if (d.kind === 'portrait') part.push({n:PT_NAMES[d.pt] + sfx, p:P.engr[d.pt]});
-      else part.push({n:`${CAT_NAMES[d.cat]} №${d.n}${d.cat === 'g' ? (Math.max(d.w, d.w*d.ar) > 20 ? ', большая' : ', средняя') : ''}${sfx}`, p:gfxPrice(d)});
+      else part.push({n:`${CAT_NAMES[d.cat]} ${gfxNo(d)}${d.cat === 'g' ? (Math.max(d.w, d.w*d.ar) > 20 ? ', большая' : ', средняя') : ''}${sfx}`, p:gfxPrice(d)});
     }
     if (metr) part.unshift({n:'Метрика: ФИО и даты' + sfx, p:P.engr.metrika});
-    if (cut) part.push({n:`Рубленые буквы, ${cut} шт.${sfx}`, p:cut * P.engr.cutLetter});
+    for (const d of cuts) { const n = letters(d.text); if (!n) continue; const t = d.text.replace(/\s+/g, ' ').trim(); part.push({n:`Резные буквы «${t.length > 28 ? t.slice(0, 27) + '…' : t}»: ${n} шт. × ${rub(P.engr.cutLetter)}${sfx}`, p:n * P.engr.cutLetter}); }
     if (let20) part.push({n:`Текст, ${let20} букв${sfx}`, p:let20 * P.engr.letter});
-    if (paint) part.push({n:`Покраска букв (краска / золото), ${paint} букв${sfx}`, p:paint * (P.engr.paintLetter || 15), est:true});
+    if (paint && P.engr.paintLetter > 0) part.push({n:`Покраска букв (краска / золото), ${paint} букв${sfx}`, p:paint * P.engr.paintLetter}); // в прайсе цены нет: считаем, только если её вписали
     E.push(...part);
   }
   // правки сотрудника для этого заказа: своя цена строки, свои строки, скидка
@@ -605,11 +724,11 @@ const totalOf = gs => gs.reduce((s, g) => s + g[1].reduce((a, i) => a + i.p, 0),
 /* ---------------- geometry helpers ---------------- */
 function size(o) { // l = along x, w = along z (before rotation)
   switch (o.type) {
-    case 'monument': { const f = monFoot(o); return {l:f.w, w:f.d, h:(o.baseOn ? o.bh : 0) + o.sh}; }
+    case 'monument': { const f = monFoot(o); return {l:f.w, w:f.d, h:stelaY(o) + o.sh}; }
     case 'flowerbed': return {l:o.w, w:o.l, h:o.fh || FB_H};
     case 'slab': return {l:o.w, w:o.l, h:o.t * (o.stype === 'steps' ? 2 : 1) + (o.stype === 'pillow' || o.stype === 'roof' ? 4 : 0)};
     case 'vase': { const v = P.vases[o.v]; const d = Math.max(v.sq ? 14 : Math.round(v.h * 0.5), o.ped ? 20 : 0); return {l:d, w:d, h:v.h + (o.ped ? 20 : 0)}; }
-    case 'arch': { if (o.kind === 'pillar') return {l:o.w, w:mon().st + 4, h:o.h + (o.attach ? baseTop() : 0)}; if (o.kind === 'cross') return {l:o.w, w:9, h:o.h + (o.attach ? baseTop() : 0)}; if (o.kind === 'column') return {l:o.c + 8, w:o.c + 8, h:o.h}; if (o.kind === 'balustrade') return {l:o.len, w:o.c + 8, h:o.h + 8};
+    case 'arch': { if (isPart(o)) { const b = partBox(o); return {l:2 * Math.max(-b.x0, b.x1), w:2 * Math.max(-b.z0, b.z1), h:partY(o) + b.h}; } if (o.kind === 'pillar') return {l:o.w, w:mon().st + 4, h:o.h + (o.attach ? baseTop() : 0)}; if (o.kind === 'cross') return {l:o.w, w:9, h:o.h + (o.attach ? baseTop() : 0)}; if (o.kind === 'post') { const [h, w, t] = postSz(o); return {l:w, w:t, h}; } if (o.kind === 'column') return {l:o.c + 8, w:o.c + 8, h:o.h}; if (o.kind === 'balustrade') return {l:o.len, w:o.c + 8, h:o.h + 8};
       return {l:o.w + 2 * o.c + (o.kind === 'kiot' ? 18 : o.kind === 'portal' ? 18 : 4), w:o.c + (o.kind === 'arch' ? 6 : 16), h:o.h}; }
     case 'thuja': return {l:30, w:30, h:o.h || 160};
     case 'lamp': return {l:14, w:14, h:30};
@@ -627,27 +746,44 @@ function outside(o) { const e = ext(o), W = S.plot.w/2, D = S.plot.d/2; return e
 /* ---------------- images & stone faces ---------------- */
 const imgs = {};
 let composeQueued = false;
-const ASSET_V = '20261220a';
+const ASSET_V = '20261224e';
 /* фрезерные стелы ЧПУ: текстуры (fzx*), карты высот (fzh*) и миниатюры (fzt*) лежат в общих листах, картинка модели вырезается из листа */
 const FZA = window.FZA || {}, FZP = {t:'fzx', h:'fzh', s:'fzt'}, fzSheets = {}, fzURL = {}, fzWait = {};
-const fzKey = (k, f) => k + ':' + f;
+const fzKey = (k, f) => k + ':' + f, fzFile = (k, r) => 'forms/' + (typeof r[0] === 'string' ? r[0] : FZP[k] + r[0]) + '.webp';
+/* загрузка картинки с повторами: обрыв, отказ сервера или зависшее соединение не оставляют модель без резьбы */
+const NET = {bad:new Set()};
+function loadImg(im, url, n = 0) {
+  let done = false; const next = () => { if (done) return; done = true; clearTimeout(tm); if (n < 6) setTimeout(() => loadImg(im, url, n + 1), [400, 1000, 2500, 5000, 8000, 12000][n]); else { NET.bad.add(im); im._url = url; busyUI(); } };
+  const tm = setTimeout(next, 25000 + n * 10000);
+  im.addEventListener('load', () => { if (!done && im.naturalWidth) { done = true; clearTimeout(tm); NET.bad.delete(im); busyUI(); } }, {once:true});
+  im.onerror = next; im.src = url + (n ? (url.includes('?') ? '&' : '?') + 'r=' + n + Date.now().toString(36) : '');
+}
+document.addEventListener('error', e => { const el = e.target; if (!el || el.tagName !== 'IMG' || !/^(https?:|forms|parts|gfx|stone)/.test(el.getAttribute('src') || '')) return; const n = +(el.dataset.rt || 0); if (n >= 5) return; el.dataset.rt = n + 1; const u = el.getAttribute('src').replace(/[?&]rt=\w+/, ''); setTimeout(() => { el.src = u + (u.includes('?') ? '&' : '?') + 'rt=' + (n + 1); }, 500 * 2 ** n); }, true); // миниатюры тоже догружаем
+document.addEventListener('click', e => { if (e.target.closest('[data-retry]')) retryImgs(); });
+function retryImgs() { const a = [...NET.bad]; NET.bad.clear(); a.forEach(im => loadImg(im, im._url, 1)); busyUI(); }
+function stelaPending(m) { // картинки, без которых выбранная стела ещё не готова
+  if (!m) return []; const sh = SH[m.form]; if (!sh || sh.gen || sh.plain) return [];
+  const V = sh.vol, q = FZ(m.form) ? [fzImg('t', m.form), sh.keepTex ? null : fzImg('h', m.form)] : [getImg(`forms/f${m.form}.webp`)]; if (V) for (const k of ['hb', 'b', 's']) if (V[k]) q.push(getImg(V[k] + '?v=' + ASSET_V));
+  return q.filter(im => im && !ready(im));
+}
+function busyUI() { const el = document.getElementById('busy'); if (!el) return; const p = stelaPending(mon()), bad = p.length && (NET.bad.size > 0); el.hidden = !p.length; if (p.length) el.innerHTML = bad ? 'Модель не загрузилась: нет связи. <button class="btn sm" data-retry>Повторить</button>' : '<i></i>Загружаю модель…'; }
 function fzSlice(k, f) {
   const A = FZA[k], r = A && A[1][f]; if (!r) return;
-  const sk = k + r[0];
-  const sh = fzSheets[sk] || (fzSheets[sk] = (() => { const im = new Image(); im.decoding = 'async'; im.onload = () => { for (const key in fzWait) { const [kk, g] = key.split(':'); if (kk === k && FZA[k][1][g][0] === r[0]) fzCut(kk, g); } }; im.src = 'forms/' + FZP[k] + r[0] + '.webp?v=' + ASSET_V; return im; })());
+  const sk = fzFile(k, r);
+  const sh = fzSheets[sk] || (fzSheets[sk] = (() => { const im = new Image(); im.decoding = 'async'; im.onload = () => { for (const key in fzWait) { const [kk, g] = key.split(':'); if (fzFile(kk, FZA[kk][1][g]) === sk) fzCut(kk, g); } }; loadImg(im, sk + '?v=' + ASSET_V); return im; })());
   fzWait[fzKey(k, f)] = 1; if (sh.complete && sh.naturalWidth) fzCut(k, f);
 }
 function fzCut(k, f) {
-  const key = fzKey(k, f), r = FZA[k][1][f], sh = fzSheets[k + r[0]]; delete fzWait[key]; if (fzURL[key]) return;
+  const key = fzKey(k, f), r = FZA[k][1][f], sh = fzSheets[fzFile(k, r)]; delete fzWait[key]; if (fzURL[key]) return;
   const c = document.createElement('canvas'); c.width = r[3]; c.height = r[4]; c.getContext('2d').drawImage(sh, r[1], r[2], r[3], r[4], 0, 0, r[3], r[4]);
   let u; try { u = c.toDataURL(k === 'h' ? 'image/png' : 'image/webp', 0.95); } catch (e) { u = c.toDataURL(); } if (u.length < 30) u = c.toDataURL(); fzURL[key] = u;
   const im = imgs[k === 't' ? 'forms/f' + f + '.webp' : 'fz' + k + ':' + f]; if (im && !im.src) im.src = u;
   if (k === 's') document.querySelectorAll('img[data-fz="' + f + '"]').forEach(el => { el.src = u; });
 }
 const BLANK = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
-const fzSrc = f => SH[f] && SH[f].cnc ? SH[f].cnc.t + '?v=' + ASSET_V : SH[f] && SH[f].vol ? SH[f].vol.f + '?v=' + ASSET_V : fzURL[fzKey('s', f)] || (fzSlice('s', f), BLANK);
+const fzSrc = f => SH[f] && SH[f].cnc && SH[f].cnc.t ? SH[f].cnc.t + '?v=' + ASSET_V : SH[f] && SH[f].vol ? SH[f].vol.f + '?v=' + ASSET_V : fzURL[fzKey('s', f)] || (fzSlice('s', f), BLANK);
 function fzImg(k, f) { // texture ('t') or height map ('h') of a CNC model as an Image
-  const V = SH[f] && (SH[f].vol || SH[f].cnc); if (V) return getImg((k === 't' ? (V.f || V.t) : (V.hf || V.h)) + '?v=' + ASSET_V);
+  const V = SH[f] && (SH[f].vol || SH[f].cnc); if (V && (V.f || V.t)) return getImg((k === 't' ? (V.f || V.t) : (V.hf || V.h)) + '?v=' + ASSET_V);
   const src = k === 't' ? 'forms/f' + f + '.webp' : 'fz' + k + ':' + f; if (imgs[src]) return imgs[src];
   const im = new Image(); im.decoding = 'async'; im.onload = () => { scheduleCompose(); if (fOpen) renderBoard(); }; imgs[src] = im;
   const u = fzURL[fzKey(k, f)]; if (u) im.src = u; else fzSlice(k, f); return im;
@@ -655,10 +791,10 @@ function fzImg(k, f) { // texture ('t') or height map ('h') of a CNC model as an
 function getImg(src) {
   if (imgs[src]) return imgs[src];
   const fzm = /^forms\/f(z\w+)\.webp$/.exec(src);
-  if (fzm && FZA.t && FZA.t[1][fzm[1]]) return fzImg('t', fzm[1]);
+  if (fzm && (FZA.t && FZA.t[1][fzm[1]] || SH[fzm[1]] && (SH[fzm[1]].vol || SH[fzm[1]].cnc))) return fzImg('t', fzm[1]);
   const im = new Image(); im.decoding = 'async';
   im.onload = () => { scheduleCompose(); if (fOpen) renderBoard(); };
-  im.src = /^forms\//.test(src) ? src + '?v=' + ASSET_V : src; imgs[src] = im; return im;
+  imgs[src] = im; const u = /^forms\//.test(src) && !/\?v=/.test(src) ? src + '?v=' + ASSET_V : src; if (/^data:|^blob:/.test(u)) im.src = u; else loadImg(im, u); return im;
 }
 const ready = im => im && (im instanceof HTMLCanvasElement || (im.complete && im.naturalWidth > 0));
 function hex2rgb(h) { const n = parseInt(h.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; }
@@ -673,7 +809,7 @@ function flattenTile(d, N, r = 56) { // even out large-scale light/dark patches 
 }
 function granite(id) { // 512px canvas = 40 cm of stone (procedural) or 30 cm (catalog swatch)
   if (granCache[id]) return granCache[id];
-  if (STONE_IMG[id]) { const c = document.createElement('canvas'); c.width = c.height = 512; const x = c.getContext('2d'); x.drawImage(STONE_IMG[id], 0, 0, 512, 512); const im = x.getImageData(0, 0, 512, 512); flattenTile(im.data, 512); x.putImageData(im, 0, 0); c._data = im.data; c._N = 512; c._cm = 32; return granCache[id] = c; }
+  if (STONE_IMG[id]) { const c = document.createElement('canvas'); c.width = c.height = 512; const x = c.getContext('2d'); x.drawImage(STONE_IMG[id], 0, 0, 512, 512); const im = x.getImageData(0, 0, 512, 512); flattenTile(im.data, 512); x.putImageData(im, 0, 0); c._data = im.data; c._N = 512; c._cm = 21; return granCache[id] = c; }
   const g = GRAIN[id] || GRAIN.ua_gabbro, N = 512, c = document.createElement('canvas'); c.width = c.height = N; const x = c.getContext('2d');
   x.fillStyle = g.b; x.fillRect(0, 0, N, N);
   let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -724,6 +860,7 @@ function stoneFace(m, CW, CH) {
   const fzH = FZ(m.form) ? fzImg('h', m.form) : null; if (fzH && !ready(fzH)) return null;
   const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(im, 0, 0, CW, CH);
   if (SH[m.form].keepTex) return faceCache[key] = c; // скульптура / литьё — как на фото
+  const sgn = SH[m.form].cnc && SH[m.form].cnc.up > 0; // фигура выступает вперёд: 128 — полированная плоскость
   let HD = null; if (fzH) { const hc = document.createElement('canvas'); hc.width = CW; hc.height = CH; const hx = hc.getContext('2d'); hx.imageSmoothingQuality = 'high'; hx.drawImage(fzH, 0, 0, CW, CH); HD = hx.getImageData(0, 0, CW, CH).data; }
   const id = x.getImageData(0, 0, CW, CH), d = id.data, G = granite(st.id), gd = G._data, N = G._N;
   let sum = 0, cnt = 0;
@@ -737,7 +874,7 @@ function stoneFace(m, CW, CH) {
       const gi = (gy * N + ((xx * gxk) | 0) % N) * 4;
       const L = (0.3*d[i] + 0.59*d[i+1] + 0.11*d[i+2]) / 255;
       const f = HD ? 1 : clamp(1 + (L - Lb) * 1.5, 0.6, 1.7);
-      const t = HD ? clamp(HD[i] / 255 * 30, 0, 1) : clamp((L - Lb - 0.07) / 0.28, 0, 1), tt = t * t * (3 - 2 * t);
+      const t = HD ? clamp((sgn ? Math.abs(HD[i] - 128) * 2 : HD[i]) / 255 * 30 - (sgn ? 0.35 : 0), 0, 1) : clamp((L - Lb - 0.07) / 0.28, 0, 1), tt = t * t * (3 - 2 * t);
       const gl = clamp(L * 255 * 1.06, 0, 255);
       d[i]   = clamp(gd[gi] * f * (1 - tt) + (gl * 0.72 + gd[gi] * 0.28 + 18) * tt, 0, 255);
       d[i+1] = clamp(gd[gi+1] * f * (1 - tt) + (gl * 0.72 + gd[gi+1] * 0.28 + 18) * tt, 0, 255);
@@ -747,22 +884,22 @@ function stoneFace(m, CW, CH) {
   x.putImageData(id, 0, 0);
   return faceCache[key] = c;
 }
-let phCanvas = null;
-function placeholder() {
-  if (phCanvas) return phCanvas;
+let phCanvas = null, phRect = null;
+function placeholder(rect) {
+  if (rect ? phRect : phCanvas) return rect ? phRect : phCanvas;
   const c = document.createElement('canvas'); c.width = 300; c.height = 390; const x = c.getContext('2d');
   x.fillStyle = '#000'; x.fillRect(0, 0, 300, 390);
-  x.strokeStyle = '#9a9a9a'; x.lineWidth = 5; x.beginPath(); x.ellipse(150, 195, 138, 183, 0, 0, Math.PI * 2); x.stroke();
+  x.strokeStyle = '#9a9a9a'; x.lineWidth = 5; if (rect) x.strokeRect(8, 8, 284, 374); else { x.beginPath(); x.ellipse(150, 195, 138, 183, 0, 0, Math.PI * 2); x.stroke(); }
   x.strokeStyle = '#6e6e6e'; x.lineWidth = 4; x.beginPath(); x.ellipse(150, 150, 50, 64, 0, 0, Math.PI * 2); x.stroke();
   x.beginPath(); x.moveTo(62, 330); x.quadraticCurveTo(70, 238, 150, 232); x.quadraticCurveTo(230, 238, 238, 330); x.stroke();
   x.fillStyle = '#8a8a8a'; x.font = '600 30px "PT Sans",sans-serif'; x.textAlign = 'center'; x.fillText('фото', 150, 300);
-  return phCanvas = c;
+  return rect ? phRect = c : phCanvas = c;
 }
 const procCache = {};
 function procImg(d) {
   const key = [d.id, d.shape, d.pt, d.src ? d.src.length + d.src.slice(-40) : 'ph', (d.w / d.h).toFixed(2)].join('|');
   if (procCache[key]) return procCache[key];
-  const src = d.src ? getImg(d.src) : placeholder(); if (!ready(src)) return null;
+  const src = d.src ? getImg(d.src) : placeholder(d.shape === 'rect'); if (!ready(src)) return null;
   const W = 480, Hh = Math.round(480 * d.h / d.w), c = document.createElement('canvas'); c.width = W; c.height = Hh;
   const x = c.getContext('2d'), sw = src.naturalWidth || src.width, sh = src.naturalHeight || src.height;
   const s = Math.max(W / sw, Hh / sh); x.drawImage(src, (W - sw * s) / 2, (Hh - sh * s) / 2, sw * s, sh * s);
@@ -784,28 +921,54 @@ function procImg(d) {
 const lumCache = {};
 function stoneLum(id) { if (lumCache[id] !== undefined) return lumCache[id]; const G = granite(id), d = G._data; let s = 0, n = 0; for (let i = 0; i < d.length; i += 4 * 37) { s += (0.3 * d[i] + 0.59 * d[i + 1] + 0.11 * d[i + 2]) / 255; n++; } return lumCache[id] = s / n; }
 const isLightStone = m => stoneLum(partStone(m, 'stS').id) > 0.22;
+const isPale = m => stoneLum(partStone(m, 'stS').id) > 0.38;   // светлый камень: рисунок и буквы тёмные; красные и коричневые — светлые
+function stonePad(m, k, a) { const G = granite(partStone(m, 'stS').id); if (!G._avg) { const d = G._data; let q = [0, 0, 0], n = 0; for (let i = 0; i < d.length; i += 148) { q[0] += d[i]; q[1] += d[i + 1]; q[2] += d[i + 2]; n++; } G._avg = q.map(v => v / n); } return `rgba(${G._avg.map(v => Math.min(255, Math.round(v * k))).join(',')},${a})`; }
 const TXT_C = [['auto', 'Авто (по цвету камня)'], ['white', 'Белая гравировка'], ['gold', 'Золото'], ['black', 'Чёрная краска']];
-function txtColor(d, m) { const c = d.color || 'auto'; return c === 'gold' ? '#d8b24c' : c === 'black' ? '#151515' : c === 'white' ? (d.cut ? '#f3eee3' : '#e9e5dc') : isLightStone(m) ? '#151515' : (d.cut ? '#f3eee3' : '#e9e5dc'); }
+function txtColor(d, m) { const c = d.color || 'auto'; return c === 'gold' ? '#d8b24c' : c === 'black' ? '#151515' : c === 'white' ? (d.cut ? '#f3eee3' : '#e9e5dc') : isPale(m) ? '#151515' : isLightStone(m) ? '#fff4dc' : (d.cut ? '#f3eee3' : '#e9e5dc'); }
 const decH = d => d.kind === 'portrait' ? d.h : d.w * (d.ar || 1);
 function decImg(d) { return d.kind === 'portrait' ? procImg(d) : getImg(`gfx/${d.cat}${d.n}.webp`); }
+/* резная (рубленая) буква: V-образный рез — две грани, одна на свету, другая в тени, дно реза тёмное, камень внутри матовый */
+const carveCache = new Map();
+function carvedText(d, fpx, col) {
+  const key = [d.text, d.font, Math.round(fpx * 4), col].join('|'); if (carveCache.has(key)) return carveCache.get(key);
+  const L = d.text.split('\n'), lh = fpx * 1.15, font = `${fpx}px "${d.font}"`, mc = document.createElement('canvas'), mx = mc.getContext('2d'); mx.font = font;
+  const pad = Math.ceil(fpx * 0.25), W = Math.ceil(Math.max(1, ...L.map(t => mx.measureText(t).width))) + 2 * pad, H = Math.ceil(lh * L.length) + 2 * pad;
+  if (W * H > 9e6) return null;
+  mc.width = W; mc.height = H; mx.font = font; mx.textAlign = 'center'; mx.textBaseline = 'middle'; mx.fillStyle = '#fff';
+  L.forEach((t, i) => mx.fillText(t, W / 2, H / 2 + (i - (L.length - 1) / 2) * lh));
+  const md = mx.getImageData(0, 0, W, H), a = new Float32Array(W * H); for (let i = 0; i < a.length; i++) a[i] = md.data[i * 4 + 3] / 255;
+  const r = Math.max(1, Math.round(fpx * 0.035)), h = boxBlur(boxBlur(a, W, H, r), W, H, r); // глубина реза растёт к середине штриха
+  const c0 = parseInt(col.slice(1, 3), 16), c1 = parseInt(col.slice(3, 5), 16), c2 = parseInt(col.slice(5, 7), 16), K = fpx * 0.9, Lx = -0.48, Ly = -0.58, Lz = 0.66;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = y * W + x, o = i * 4, al = a[i]; if (al < 0.01) { md.data[o + 3] = 0; continue; }
+    const gx = (h[y * W + Math.min(W - 1, x + 1)] - h[y * W + Math.max(0, x - 1)]) * 0.5 * K / r, gy = (h[Math.min(H - 1, y + 1) * W + x] - h[Math.max(0, y - 1) * W + x]) * 0.5 * K / r;
+    const nl = Math.hypot(gx, gy, 1), sh = Math.max(0, (gx * Lx + gy * Ly + Lz) / nl), deep = Math.min(1, h[i] * 1.25), f = (0.42 + 0.78 * sh) * (1 - 0.28 * deep * deep);
+    const sp = 62 * sh * sh * (1 - 0.5 * deep); md.data[o] = Math.min(255, c0 * f + sp); md.data[o + 1] = Math.min(255, c1 * f + sp); md.data[o + 2] = Math.min(255, c2 * f + sp * 0.9); md.data[o + 3] = Math.min(255, al * 255); }
+  mx.putImageData(md, 0, 0);
+  if (carveCache.size > 120) carveCache.delete(carveCache.keys().next().value);
+  carveCache.set(key, mc); return mc;
+}
 function drawDecal(ctx, d, ppc, CH) {
   ctx.save(); ctx.translate(d.cx * ppc, CH - d.cy * ppc); ctx.rotate((d.rot || 0) * Math.PI / 180);
   if (d.kind === 'text') {
     const fpx = d.fs * ppc; ctx.font = `${fpx}px "${d.font}"`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     const L = d.text.split('\n'), lh = fpx * 1.15;
     const col = txtColor(d, mon()), dark = col === '#151515';
-    if (dark || col === '#d8b24c') { // light halo under dark / gold letters so they read on speckled stone
-      ctx.lineJoin = 'round'; ctx.strokeStyle = dark ? 'rgba(255,236,222,.78)' : 'rgba(20,14,8,.7)'; ctx.lineWidth = fpx * 0.16; ctx.shadowColor = dark ? 'rgba(255,236,222,.55)' : 'rgba(0,0,0,.5)'; ctx.shadowBlur = fpx * 0.12;
-      L.forEach((s2, i) => ctx.strokeText(s2, 0, (i - (L.length - 1) / 2) * lh)); ctx.shadowBlur = 0;
+    if (d.cut && fpx >= 9) { const cv = carvedText(d, fpx, col); if (cv) { ctx.drawImage(cv, -cv.width / 2, -cv.height / 2); ctx.restore(); return; } }
+    if (dark || col === '#d8b24c' || col === '#fff4dc') { // под буквами на пёстром камне — ровный тон самого камня: зерно не мешает читать
+      const pad = dark ? stonePad(mon(), 1.95, 0.8) : stonePad(mon(), 0.42, 0.66);
+      ctx.lineJoin = 'round'; ctx.strokeStyle = pad; ctx.lineWidth = fpx * (dark ? 0.42 : 0.3); ctx.shadowColor = pad; ctx.shadowBlur = fpx * 0.3;
+      L.forEach((s2, i) => ctx.strokeText(s2, 0, (i - (L.length - 1) / 2) * lh)); ctx.shadowBlur = 0; ctx.strokeStyle = col; ctx.lineWidth = fpx * (dark ? 0.065 : 0.03); L.forEach((s2, i) => ctx.strokeText(s2, 0, (i - (L.length - 1) / 2) * lh));
     } else if (d.cut) { ctx.shadowColor = 'rgba(0,0,0,.6)'; ctx.shadowOffsetY = fpx * 0.05; ctx.shadowBlur = fpx * 0.04; }
-    else { ctx.shadowColor = 'rgba(0,0,0,.55)'; ctx.shadowBlur = fpx * 0.06; }
+    else { if ((S.decals.includes(d) ? S.decals : S.back || []).some(q => q !== d && q.kind !== 'text' && Math.abs(q.cx - d.cx) < q.w / 2 && Math.abs(q.cy - d.cy) < decH(q) / 2 + d.fs * 0.4)) { ctx.lineJoin = 'round'; ctx.strokeStyle = 'rgba(8,8,8,.62)'; ctx.lineWidth = fpx * 0.34; ctx.shadowColor = 'rgba(0,0,0,.6)'; ctx.shadowBlur = fpx * 0.3; L.forEach((s2, i) => ctx.strokeText(s2, 0, (i - (L.length - 1) / 2) * lh)); } // надпись поверх рисунка: тёмная подложка, чтобы читалась
+      ctx.shadowColor = 'rgba(0,0,0,.55)'; ctx.shadowBlur = fpx * 0.06; }
     ctx.fillStyle = col;
     L.forEach((s, i) => ctx.fillText(s, 0, (i - (L.length - 1) / 2) * lh));
   } else {
-    const im = decImg(d);
-    if (ready(im)) { const w = d.w * ppc, h = decH(d) * ppc, light = isLightStone(mon()), photo = d.kind === 'portrait' && d.pt === 'color' && d.src; if (d.kind === 'portrait' && !d.src) ctx.globalAlpha = 0.75;
+    const im = decImg(d); if (d.flip) ctx.scale(-1, 1);
+    if (ready(im)) { const w = d.w * ppc, h = decH(d) * ppc, light = isPale(mon()), mott = isLightStone(mon()), photo = d.kind === 'portrait' && d.pt === 'color' && d.src; if (d.kind === 'portrait' && !d.src) ctx.globalAlpha = 0.75;
       if (photo) { ctx.globalCompositeOperation = 'source-over'; ctx.drawImage(im, -w / 2, -h / 2, w, h); }
-      else if (light) { ctx.globalCompositeOperation = 'multiply'; ctx.filter = 'invert(1)'; ctx.drawImage(im, -w / 2, -h / 2, w, h); ctx.filter = 'none'; }
+      else if (light) { const b = Math.max(1, Math.min(w, h) * 0.012), ga = ctx.globalAlpha; ctx.globalCompositeOperation = 'screen'; ctx.globalAlpha = ga * 0.8; ctx.filter = `blur(${b * 1.6}px)`; ctx.drawImage(im, -w / 2, -h / 2, w, h); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'multiply'; ctx.filter = 'invert(1)'; ctx.drawImage(im, -w / 2, -h / 2, w, h); ctx.drawImage(im, -w / 2, -h / 2, w, h); ctx.filter = 'none'; }
+      else if (mott) { const b = Math.max(1, Math.min(w, h) * 0.012), ga = ctx.globalAlpha; ctx.globalCompositeOperation = 'multiply'; ctx.globalAlpha = ga * 0.8; ctx.filter = `blur(${b}px) invert(1)`; ctx.drawImage(im, -w / 2, -h / 2, w, h); ctx.filter = 'none'; ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'screen'; ctx.drawImage(im, -w / 2, -h / 2, w, h); }
       else { ctx.globalCompositeOperation = 'screen'; ctx.drawImage(im, -w / 2, -h / 2, w, h); } }
   }
   ctx.restore();
@@ -844,8 +1007,14 @@ function reliefFz(form) { // объёмная резьба ЧПУ: карта в
   const CN = SH[form].cnc || SH[form].sunk, W = Math.min(CN ? 360 : 300, hm.naturalWidth), H = Math.max(60, Math.min(CN ? 1000 : 700, Math.round(W * im.naturalHeight / im.naturalWidth))), N = W * H;
   const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d'); x.imageSmoothingQuality = 'high';
   x.drawImage(im, 0, 0, W, H); const ad = x.getImageData(0, 0, W, H).data; x.clearRect(0, 0, W, H); x.drawImage(hm, 0, 0, W, H); const hd = x.getImageData(0, 0, W, H).data;
-  const A = new Uint8Array(N), h = new Float32Array(N);
-  for (let i = 0; i < N; i++) { A[i] = ad[i * 4 + 3] > 128 ? 1 : 0; const v = hd[i * 4] / 255; h[i] = A[i] ? (CN ? v * v : v) : 0; }
+  const A = new Uint8Array(N), h = new Float32Array(N), up = SH[form].cnc && SH[form].cnc.up ? SH[form].cnc.up / SH[form].cnc.D : 0;
+  for (let i = 0; i < N; i++) { A[i] = ad[i * 4 + 3] > 128 ? 1 : 0; const v = hd[i * 4] / 255; if (up) { const w = (hd[i * 4] - 128) / 127; h[i] = A[i] ? (Math.abs(w) < 0.03 ? 0 : w > 0 ? w * w : -w * w * up) : 0; } else h[i] = A[i] ? (CN ? v * v : v) : 0; }
+  if (CN) { // у самого края высота «грязная» (смесь с фоном) — берём её с соседних точек внутри
+    let ok = A.slice(); for (let r = 0; r < 2; r++) { const o = ok.slice(); for (let y = 0; y < H; y++) for (let xx = 0; xx < W; xx++) { const i = y * W + xx; if (o[i] && ((xx > 0 && !o[i-1]) || (xx < W-1 && !o[i+1]) || (y > 0 && !o[i-W]) || (y < H-1 && !o[i+W]))) ok[i] = 0; } }
+    for (let r = 0; r < 5; r++) { const o = ok.slice(); let left = 0; for (let y = 0; y < H; y++) for (let xx = 0; xx < W; xx++) { const i = y * W + xx; if (o[i]) continue; let s = 0, n = 0; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const X = xx + dx, Y = y + dy; if (X >= 0 && Y >= 0 && X < W && Y < H && o[Y * W + X]) { s += h[Y * W + X]; n++; } } if (n) { h[i] = s / n; ok[i] = 1; } else if (A[i]) left++; } }
+  }
+  if (SH[form].cnc) for (let r = 0; r < 2; r++) { // сглаживаем «ступеньки» 8-битной карты, резкие грани не трогаем
+    const o = h.slice(), lim = 0.05 * Math.max(1, up); for (let y = 1; y < H - 1; y++) for (let xx = 1; xx < W - 1; xx++) { const i = y * W + xx, c = o[i]; if (!A[i] || c === 0) continue; let s = c * 2, n = 2; for (const q of [i-1, i+1, i-W, i+W]) if (A[q] && Math.abs(o[q] - c) < lim) { s += o[q]; n++; } h[i] = s / n; } }
   return reliefCache[form] = {W, H, A, h, fz:1, cnc:!!CN};
 }
 /* полностью объёмная модель (№11): лицо + спина + боковины по профилям */
@@ -887,15 +1056,34 @@ function volMeshes(m) {
 }
 let cncFaceMat = null, cncHidden = null; const cncMaskCache = {};
 function cncFace(form) { // глянцевое лицо стелы с «дырками» там, где фреза ушла в камень
-  const hm = fzImg('h', form); if (!ready(hm)) return null;
+  const hm = fzImg('h', form); if (!ready(hm)) return null; const sg = SH[form].cnc && SH[form].cnc.up > 0;
   if (!cncMaskCache[form]) { const W = hm.naturalWidth, H = hm.naturalHeight, c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d'); x.drawImage(hm, 0, 0); const id = x.getImageData(0, 0, W, H), d = id.data;
-    for (let i = 0; i < d.length; i += 4) { const v = d[i] > 6 ? 0 : 255; d[i] = d[i+1] = d[i+2] = v; d[i+3] = 255; } x.putImageData(id, 0, 0); cncMaskCache[form] = new THREE.CanvasTexture(c); }
+    for (let i = 0; i < d.length; i += 4) { const v = (sg ? Math.abs(d[i] - 128) > 5 : d[i] > 8) ? 0 : 255; d[i] = d[i+1] = d[i+2] = v; d[i+3] = 255; } x.putImageData(id, 0, 0); cncMaskCache[form] = new THREE.CanvasTexture(c); }
   if (!cncFaceMat) cncFaceMat = faceMat.clone();
   cncFaceMat.map = faceTex; cncFaceMat.alphaMap = cncMaskCache[form]; cncFaceMat.alphaTest = 0.5; cncFaceMat.needsUpdate = true; return cncFaceMat;
 }
+/* глубина резьбы в см: всегда остаётся не меньше 15 % толщины камня, насквозь рельеф не уходит */
+function cncDepth(m) { const s = SH[m.form], d = s.cnc ? s.cnc.D * m.sw / (s.cnc.mm[0] / 10) : s.sunk * m.sw; return -Math.min(d, m.st * 0.85); }
+/* боковина ЧПУ-модели: идёт по контуру от поверхности рельефа до задней стенки, поэтому край повторяет резьбу */
+function cncWalls(m, material) {
+  const R = reliefOf(m.form); if (!R) return null;
+  const depth = cncDepth(m), z1 = m.st / 2, z0 = -m.st / 2, P = [];
+  const hAt = (x, y, nx, ny) => { let b = 0; for (const e of [0.004, 0.008, 0.014]) { const px = clamp(Math.round((x / m.sw + nx * e) * (R.W - 1)), 0, R.W - 1), py = clamp(Math.round((1 - y / m.sh - ny * e * m.sw / m.sh) * (R.H - 1)), 0, R.H - 1), q = py * R.W + px; if (R.A[q]) { b = R.h[q]; break; } } return b; };
+  const pos = [], uv = [];
+  for (const sh of [].concat(stelaShape(m))) { let pts = sh.getPoints(4).map(p => [p.x, p.y]); if (pts.length < 3) continue;
+    let ar = 0; for (let i = 0; i < pts.length; i++) { const a = pts[i], b = pts[(i + 1) % pts.length]; ar += a[0] * b[1] - b[0] * a[1]; } if (ar < 0) pts.reverse();
+    let run = 0; const step = Math.max(0.25, m.sw / 240);
+    for (let i = 0; i < pts.length; i++) { const a = pts[i], b = pts[(i + 1) % pts.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 1e-6) continue; const n = Math.max(1, Math.ceil(L / step)), nx = -(b[1] - a[1]) / L, ny = (b[0] - a[0]) / L;
+      let pz = null; for (let k = 0; k <= n; k++) { const t = k / n, x = a[0] + (b[0] - a[0]) * t, y = a[1] + (b[1] - a[1]) * t, z = z1 + hAt(x, y, nx, ny) * depth, r = run + L * t;
+        if (pz) { const [x0, y0, zz, r0] = pz; pos.push(x0, y0, z0, x, y, z0, x, y, z, x0, y0, z0, x, y, z, x0, y0, zz); uv.push(r0 / 40, 0, r / 40, 0, r / 40, (z - z0) / 40, r0 / 40, 0, r / 40, (z - z0) / 40, r0 / 40, (zz - z0) / 40); }
+        pz = [x, y, z, r]; }
+      run += L; } }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.computeVertexNormals();
+  const w = new THREE.Mesh(g, material); w.castShadow = w.receiveShadow = true; return w;
+}
 function reliefMeshes(m) { // raised, matte carved areas on top of the flat polished face
   const R = reliefOf(m.form); if (!R) return null;
-  const VG = volGeo(m), CN = SH[m.form].cnc || SH[m.form].sunk, depth = SH[m.form].cnc ? -CN.D * m.sw / (CN.mm[0] / 10) : CN ? -CN * m.sw : VG ? VG.Df : R.fz ? Math.min(8, Math.max(4.5, m.st * 0.9)) : Math.min(4, Math.max(2, m.st * 0.6)), nx = CN ? Math.min(R.W, 360) : VG ? Math.min(R.W, 240) : R.fz ? Math.min(R.W, 280) : 200, ny = clamp(Math.round(nx * m.sh / m.sw), 60, CN ? 1000 : VG ? 560 : R.fz ? 640 : 480), cp = cutPts(m);
+  const VG = volGeo(m), CN = SH[m.form].cnc || SH[m.form].sunk, depth = CN ? cncDepth(m) : VG ? VG.Df : R.fz ? Math.min(8, Math.max(4.5, m.st * 0.9)) : Math.min(4, Math.max(2, m.st * 0.6)), nx = CN ? Math.min(R.W, 360) : VG ? Math.min(R.W, 240) : R.fz ? Math.min(R.W, 280) : 200, ny = clamp(Math.round(nx * m.sh / m.sw), 60, CN ? 1000 : VG ? 560 : R.fz ? 640 : 480), cp = cutPts(m);
   const inHole = (px, py) => { if (!cp) return false; let c = false; for (let i = 0, j = cp.length - 1; i < cp.length; j = i++) { const a = cp[i], b = cp[j]; if ((a[1] > py) !== (b[1] > py) && px < (b[0] - a[0]) * (py - a[1]) / (b[1] - a[1]) + a[0]) c = !c; } return c; };
   const V = (nx + 1) * (ny + 1), pos = new Float32Array(V * 3), uv = new Float32Array(V * 2), hv = new Float32Array(V), inV = new Uint8Array(V);
   for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) {
@@ -903,14 +1091,20 @@ function reliefMeshes(m) { // raised, matte carved areas on top of the flat poli
     const xx = u * m.sw, yy = v * m.sh; inV[k] = R.A[q] && !inHole(xx, yy) ? 1 : 0; hv[k] = inV[k] ? R.h[q] : 0;
     pos[k * 3] = xx; pos[k * 3 + 1] = yy; pos[k * 3 + 2] = hv[k] * depth; uv[k * 2] = u; uv[k * 2 + 1] = v;
   }
+  if (CN) { // край сетки притягиваем к контуру стелы — без «зубчиков»; дырки внутри контура заполняем
+    const pl = []; for (const sh of [].concat(stelaShape(m))) pl.push(sh.getPoints(4).map(p => [p.x, p.y]));
+    const add = []; for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) { const k = j * (nx + 1) + i; if (inV[k]) continue; let s = 0, n = 0; for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) { const ii = i + di, jj = j + dj; if (ii < 0 || jj < 0 || ii > nx || jj > ny) continue; const q = jj * (nx + 1) + ii; if (inV[q]) { s += hv[q]; n++; } } if (n) add.push([k, s / n]); }
+    for (const [k, hh] of add) { const x = pos[k * 3], y = pos[k * 3 + 1]; let bd = 1e9, bx = x, by = y; for (const p of pl) for (let a = 0; a < p.length; a++) { const A = p[a], B = p[(a + 1) % p.length], dx = B[0] - A[0], dy = B[1] - A[1], l2 = dx * dx + dy * dy || 1e-9, t = clamp(((x - A[0]) * dx + (y - A[1]) * dy) / l2, 0, 1), qx = A[0] + dx * t, qy = A[1] + dy * t, dd = (qx - x) ** 2 + (qy - y) ** 2; if (dd < bd) { bd = dd; bx = qx; by = qy; } }
+      if (bd < (2.5 * m.sw / nx) ** 2) { pos[k * 3] = bx; pos[k * 3 + 1] = by; uv[k * 2] = clamp(bx / m.sw, 0, 1); uv[k * 2 + 1] = clamp(by / m.sh, 0, 1); } hv[k] = hh; inV[k] = 1; pos[k * 3 + 2] = hh * depth; }
+  }
   const idx = [], wall = [], wuv = [], on = new Uint8Array(nx * ny);
   for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
     const a = j * (nx + 1) + i, b = a + 1, c = a + nx + 1, d = c + 1;
-    if (inV[a] && inV[b] && inV[c] && inV[d] && Math.max(hv[a], hv[b], hv[c], hv[d]) > (CN ? 0.0008 : 0.015)) { idx.push(a, b, d, a, d, c); on[j * nx + i] = 1; }
+    if (inV[a] && inV[b] && inV[c] && inV[d] && Math.max(Math.abs(hv[a]), Math.abs(hv[b]), Math.abs(hv[c]), Math.abs(hv[d])) > (CN ? 0.0004 : 0.015)) { idx.push(a, b, d, a, d, c); on[j * nx + i] = 1; }
   }
   if (!idx.length) return null;
   const outer = k => { const i = k % (nx + 1), j = (k / (nx + 1)) | 0; for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) { const ii = i + di, jj = j + dj; if (ii < 0 || jj < 0 || ii > nx || jj > ny || !inV[jj * (nx + 1) + ii]) return true; } return false; };
-  const edge = (p, q) => { if (hv[p] < (CN ? 0.0008 : 0.015) && hv[q] < (CN ? 0.0008 : 0.015)) return; if (VG && (!inV[p] || !inV[q] || outer(p) || outer(q))) return; const P = [p, q, q, p], Z = [1, 1, 0, 0];
+  const edge = (p, q) => { if (CN) return; if (hv[p] < (CN ? 0.0004 : 0.015) && hv[q] < (CN ? 0.0004 : 0.015)) return; if (VG && (!inV[p] || !inV[q] || outer(p) || outer(q))) return; const P = [p, q, q, p], Z = [1, 1, 0, 0];
     for (const t of [0, 1, 2, 0, 2, 3]) { const k = P[t]; wall.push(pos[k * 3], pos[k * 3 + 1], Z[t] ? pos[k * 3 + 2] : 0); wuv.push(uv[k * 2], uv[k * 2 + 1]); } };
   for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { if (!on[j * nx + i]) continue; const a = j * (nx + 1) + i, b = a + 1, c = a + nx + 1, d = c + 1;
     if (j === 0 || !on[(j - 1) * nx + i]) edge(b, a); if (j === ny - 1 || !on[(j + 1) * nx + i]) edge(c, d); if (i === 0 || !on[j * nx + i - 1]) edge(a, c); if (i === nx - 1 || !on[j * nx + i + 1]) edge(d, b); }
@@ -961,12 +1155,13 @@ function tileTex() {
   for (let r = 0; r <= 4; r++) { x.beginPath(); x.moveTo(0, r * 128); x.lineTo(N, r * 128); x.stroke(); for (let q = -1; q <= 2; q++) { const X = q * 256 + (r % 2) * 128; x.beginPath(); x.moveTo(X, r * 128); x.lineTo(X, r * 128 + 128); x.stroke(); } }
   return texCache.tile = canvasTex(c);
 }
+const STONE_TINT = {ua_leznik:[0.64, 1.0, 1.36], ua_pokost:[0.9, 0.9, 0.9]}; // подгонка цвета под фото каталога
 function stoneMat(id, unitUV = true) { // unitUV: geometry uv in cm (extrude) -> repeat 1/40
   const key = id + (unitUV ? '|cm' : '|uv');
   if (!matCache[key]) {
     const G = granite(id), t = canvasTex(G, unitUV ? 1 / G._cm : 1);
     matCache[key] = new THREE.MeshPhysicalMaterial({map:t, roughness:0.32, roughnessMap:grainMap(id, t), metalness:0, clearcoat:1, clearcoatRoughness:0.035, envMapIntensity:1.05, specularIntensity:0.6});
-    matCache[key].userData.stone = {id, unitUV};
+    matCache[key].userData.stone = {id, unitUV}; if (STONE_TINT[id]) matCache[key].color.setRGB(...STONE_TINT[id]); if ((stoneRaw(id) || {}).cv || STONE_TINT[id]) { matCache[key].envMapIntensity = 0.45; matCache[key].clearcoat = 0.55; } else { matCache[key].envMapIntensity = 0.62; matCache[key].clearcoat = 0.75; } // цветной камень сверху не выбеливается небом
   }
   return matCache[key];
 }
@@ -979,7 +1174,7 @@ function grainMap(id, t) { // per-crystal roughness/bump from the stone's own pa
 // unpolished (sawn / honed) granite: same pattern, washed-out lighter tone, no gloss
 function stoneMatte(id, unitUV = true) {
   const key = 'stm|' + id + (unitUV ? '|cm' : '|uv');
-  if (!matCache[key]) { const pm = stoneMat(id, unitUV); matCache[key] = new THREE.MeshStandardMaterial({map:pm.map, bumpMap:pm.roughnessMap, bumpScale:0.35, color:0xc4c4c4, roughness:0.9, metalness:0, emissive:0x141414, envMapIntensity:0.3}); }
+  if (!matCache[key]) { const pm = stoneMat(id, unitUV); matCache[key] = new THREE.MeshStandardMaterial({map:pm.map, bumpMap:pm.roughnessMap, bumpScale:0.35, color:0x9c9c9c, roughness:0.9, metalness:0, emissive:0x0b0c0c, envMapIntensity:0.25}); }
   return matCache[key];
 }
 const _up = new THREE.Vector3(), _m4 = new THREE.Matrix4(), _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3();
@@ -1044,13 +1239,13 @@ function skyTex() {
 function initScene() {
   R = new THREE.WebGLRenderer({canvas:$('#gl'), antialias:true, preserveDrawingBuffer:true});
   R.setPixelRatio(Math.min(devicePixelRatio, 2)); R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFSoftShadowMap;
-  R.outputEncoding = THREE.sRGBEncoding; R.toneMapping = THREE.ACESFilmicToneMapping; R.toneMappingExposure = 0.92;
+  R.outputEncoding = THREE.sRGBEncoding; R.toneMapping = THREE.ACESFilmicToneMapping; R.toneMappingExposure = 0.88;
   scene = new THREE.Scene(); scene.background = skyTex(); scene.fog = new THREE.Fog(0xe3e5e2, 1100, 3600);
   makeEnv();
   cam = new THREE.PerspectiveCamera(36, 1, 2, 8000);
   ctl = new THREE.OrbitControls(cam, R.domElement); ctl.enableDamping = true; ctl.dampingFactor = 0.12; ctl.maxPolarAngle = 1.5; ctl.minDistance = 40; ctl.maxDistance = 1600;
   scene.add(new THREE.HemisphereLight(0xeef2f6, 0x6b6153, 0.35));
-  sun = new THREE.DirectionalLight(0xfff4e6, 1.9); sun.position.set(260, 430, 300); sun.castShadow = true;
+  sun = new THREE.DirectionalLight(0xfff4e6, 1.4); sun.position.set(260, 430, 300); sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0003; sun.shadow.normalBias = 0.35; sun.shadow.radius = 3;
   scene.add(sun, sun.target);
   const fill = new THREE.DirectionalLight(0xdfe8ff, 0.3); fill.position.set(-260, 150, 260); scene.add(fill);
@@ -1067,8 +1262,15 @@ function initScene() {
   const ro = new ResizeObserver(onResize); ro.observe($('#stage'));
   setView('p34', true);
   bindStage();
-  (function loop() { requestAnimationFrame(loop); tweenStep(); ctl.update(); R.render(scene, cam); drawDims(); })();
+  (function loop() { requestAnimationFrame(loop); tweenStep(); shiftStep(); ctl.update(); nbStep(); R.render(scene, cam); drawDims(); })();
 }
+// карточка свойств справа не закрывает элемент: сцена плавно отъезжает влево на половину карточки
+let vShift = 0, vT = 0;
+function shiftStep() { const now = performance.now(), k = 1 - Math.exp(-Math.min(400, now - vT) / 90); vT = now; if (drag || rsz) return; const st = $('#stage'), p = $('#props'), W = st.clientWidth, H = st.clientHeight, want = p && !p.hidden && !fOpen && W > 700 ? (p.offsetWidth + 12) / 2 : 0;
+  if (vShift === want && (!want || (cam.view && cam.view.fullWidth === W && cam.view.fullHeight === H))) return;
+  vShift = Math.abs(want - vShift) < 1 ? want : vShift + (want - vShift) * k; if (vShift) cam.setViewOffset(W, H, vShift, 0, W, H); else cam.clearViewOffset(); }
+function nbStep() { const vx = cam.position.x - ctl.target.x, vz = cam.position.z - ctl.target.z, vl = Math.hypot(vx, vz) || 1; for (const g of envRoot.children) if (g.userData.nb) { const [nx, nz] = g.userData.nb, ax = nx - ctl.target.x, az = nz - ctl.target.z; g.visible = (vx * ax + vz * az) / (vl * (Math.hypot(ax, az) || 1)) < 0.7; } } // соседний памятник не заслоняет наш, когда камеру повели вбок
+function noShift() { vShift = 0; cam.clearViewOffset(); }
 function onResize() { const st = $('#stage'), w = st.clientWidth, h = st.clientHeight; if (!w || !h) return; R.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); if (fOpen) renderBoard(); }
 function disposeTree(g) { g.traverse(o => { if (o.geometry) o.geometry.dispose(); }); }
 function foliageTex() {
@@ -1135,12 +1337,12 @@ function buildPlot() {
     for (const [x, z, h] of [[-W / 2 - 55, -D / 2 - 45, 190], [W / 2 + 60, -D / 2 - 35, 160], [-W / 2 - 140, D / 2 - 30, 120]]) { if (!SHOW_THUJA) break; const t3 = thuja(h); t3.position.set(x, 0, z); envRoot.add(t3); }
     const nb = mat('curbN', {color:0x77736c, roughness:0.9});
     const nbs = [[-1, 'ua_pokost', 'g7', 55, 110], [1, 'ua_gabbro', 'g10', 50, 100]];
-    for (const [sx, sid, f, sw, sh] of nbs) {
-      const cx = sx * (W / 2 + 70 + 90), bz = -D / 2 + 30, Mn = stoneMat(sid), shp = new THREE.Shape(SH[f].pts.map(p => new THREE.Vector2(p[0] * sw - sw / 2, p[1] * sh)));
+    for (const [sx, sid, f, sw, sh] of nbs) { const ng = new THREE.Group(); envRoot.add(ng);
+      const cx = sx * (W / 2 + 70 + 90), bz = -D / 2 + 30, Mn = stoneMat(sid), shp = new THREE.Shape(SH[f].pts.map(p => new THREE.Vector2(p[0] * sw - sw / 2, p[1] * sh))); ng.userData.nb = [cx, bz + 50];
       const st = new THREE.Mesh(new THREE.ExtrudeGeometry(shp, {depth:6, bevelEnabled:true, bevelThickness:0.4, bevelSize:0.3, bevelSegments:1}), Mn); st.position.set(cx, 18, bz - 3); st.castShadow = st.receiveShadow = true;
-      envRoot.add(sbox(sw + 10, 18, 22, Mn, cx, 9, bz, 0.4), st);
-      envRoot.add(sbox(sw + 10, 10, 8, Mn, cx, 5, bz + 11 + 96, 0.3), sbox(8, 10, 96, Mn, cx + (sw + 10) / 2 - 4, 5, bz + 11 + 48, 0.3), sbox(8, 10, 96, Mn, cx - (sw + 10) / 2 + 4, 5, bz + 11 + 48, 0.3));
-      const soil = new THREE.Mesh(new THREE.PlaneGeometry(sw - 6, 90), new THREE.MeshStandardMaterial({map:natureTex('fsoil', '#4f3f30', ['#3f3226', '#5f4c3a', '#2f261d'], 20000, 1.6), roughness:1})); soil.rotation.x = -Math.PI / 2; soil.position.set(cx, 6, bz + 11 + 48); envRoot.add(soil);
+      ng.add(sbox(sw + 10, 18, 22, Mn, cx, 9, bz, 0.4), st);
+      ng.add(sbox(sw + 10, 10, 8, Mn, cx, 5, bz + 11 + 96, 0.3), sbox(8, 10, 96, Mn, cx + (sw + 10) / 2 - 4, 5, bz + 11 + 48, 0.3), sbox(8, 10, 96, Mn, cx - (sw + 10) / 2 + 4, 5, bz + 11 + 48, 0.3));
+      const soil = new THREE.Mesh(new THREE.PlaneGeometry(sw - 6, 90), new THREE.MeshStandardMaterial({map:natureTex('fsoil', '#4f3f30', ['#3f3226', '#5f4c3a', '#2f261d'], 20000, 1.6), roughness:1})); soil.rotation.x = -Math.PI / 2; soil.position.set(cx, 6, bz + 11 + 48); ng.add(soil);
     }
     for (const sx of [-1, 1]) { const cx = sx * (W / 2 + 70 + 90); envRoot.add(sbox(180, 3, 5, nb, cx, 1.5, D / 2), sbox(180, 3, 5, nb, cx, 1.5, -D / 2), sbox(5, 3, D, nb, cx + 90, 1.5, 0), sbox(5, 3, D, nb, cx - 90, 1.5, 0)); }
   }
@@ -1174,7 +1376,7 @@ function fillMesh(inner, y, fill) {
   const fm = {soil:() => natureTex('fsoil', '#4f3f30', ['#3f3226', '#5f4c3a', '#2f261d'], 20000, 1.6), gravel:() => natureTex('marble', '#e6e3dc', ['#cfcac1', '#f6f4ef', '#bdb7ad', '#ffffff'], 26000, 2.6), grass:() => natureTex('lawn2', '#4f6d32', ['#42602a', '#5f7f3b', '#38531f', '#6a8a45'], 26000, 2, true)}[fill] || (() => natureTex('fsoil', '#4f3f30', ['#3f3226'], 100, 2));
   const tx = fm().clone(); tx.needsUpdate = true; tx.repeat.set(1 / 60, 1 / 60);
   const g = new THREE.ShapeGeometry(toShape(inner)); g.rotateX(-Math.PI / 2);
-  const f = new THREE.Mesh(g, new THREE.MeshStandardMaterial({map:tx, roughness:1, envMapIntensity:0.3})); f.position.y = y; f.receiveShadow = true; return f;
+  const f = new THREE.Mesh(g, new THREE.MeshStandardMaterial({map:tx, color:fill === 'grass' ? 0x9db587 : 0xffffff, roughness:1, envMapIntensity:0.2})); f.position.y = y; f.receiveShadow = true; return f;
 }
 function buildBase(g, o, M) {
   const l = o.bl, w = o.bw, h = o.bh, b = o.polB ? 0.8 : 0.35;
@@ -1199,15 +1401,17 @@ function buildFlowerbed(g, o, M) {
     case 'round': { const R = Math.min(18, Wd / 3); inner = rrPts(Wd - 2 * t, L - 2 * t, Math.max(0.5, R - t), 0); g.add(footPrism(rrPts(Wd, L, R, 0), H, M, bv, inner)); break; }
     case 'arch': { const out = archPts(Wd, L, 10); inner = archPts(Wd - 2 * t, L - 2 * t, 10); g.add(footPrism(out, H, M, bv, inner)); break; }
     default: {
-      const sk = fbSticks(o), [sl, sr, sf, sb] = sk, gap = Math.max(sf.l, sb ? sb.l : 0), Lm = Math.max(sl.l, sr.l);
-      g.add(sbox(sl.t, sl.h, sl.l, M, -(gap / 2 + sl.t / 2), sl.h / 2, 0, bv), sbox(sr.t, sr.h, sr.l, M, gap / 2 + sr.t / 2, sr.h / 2, 0, bv), sbox(sf.l, sf.h, sf.t, M, 0, sf.h / 2, Lm / 2 - sf.t / 2, bv));
-      if (sb) g.add(sbox(sb.l, sb.h, sb.t, M, 0, sb.h / 2, -Lm / 2 + sb.t / 2, bv));
-      inner = rrPts(gap, Lm - sf.t - (sb ? sb.t : 0), 0, 0, 1).map(p => [p[0], p[1] + (sb ? (sb.t - sf.t) / 2 : -sf.t / 2)]);
+      const sk = fbSticks(o), [sl, sr, sf, sb] = sk, Lm = Math.max(sl.l, sr.l), gap = Math.max(10, sb ? sb.l : sf.l - sl.t - sr.t), z0 = -(Lm + sf.t) / 2;
+      // боковые от задней кромки, передняя снаружи во всю ширину, задняя между боковыми
+      g.add(sbox(sl.t, sl.h, sl.l, M, -(gap / 2 + sl.t / 2), sl.h / 2, z0 + sl.l / 2, bv), sbox(sr.t, sr.h, sr.l, M, gap / 2 + sr.t / 2, sr.h / 2, z0 + sr.l / 2, bv), sbox(sf.l, sf.h, sf.t, M, 0, sf.h / 2, z0 + Lm + sf.t / 2, bv));
+      if (sb) g.add(sbox(sb.l, sb.h, sb.t, M, 0, sb.h / 2, z0 + sb.t / 2, bv));
+      const bt = sb ? sb.t : 0; inner = rrPts(gap, Lm - bt, 0, 0, 1).map(p => [p[0], p[1] + z0 + bt + (Lm - bt) / 2]);
       if (o.ftype === 'posts') for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) g.add(sbox(20, H + 10, 20, M, sx * (Wd / 2 - 6), (H + 10) / 2, sz * (L / 2 - 6), 0.6));
     }
   }
-  g.add(fillMesh(inner, H * 0.6, o.fill));
-  const covered = S.objs.some(s => s.type === 'slab' && s.attach && (s.mode !== 'half' || isDeco(s.stype)));
+  const full = S.objs.some(s => s.type === 'slab' && s.attach && !isDeco(s.stype) && (s.mode === 'cover' || s.mode === 'flush') && Math.abs(s.x - o.x) < 5 && Math.abs(s.z - o.z) < 20); // под сплошной плитой газона не видно
+  g.add(fillMesh(inner, H * (o.fill === 'grass' && !full ? 0.94 : 0.6), full ? 'soil' : o.fill));
+  const covered = S.objs.some(s => s.type === 'slab' && s.attach && (s.mode !== 'half' || isDeco(s.stype)) || isPart(s) && s.prof === 'bed');
   if (o.fill === 'soil' && !covered) {
     const half = S.objs.some(s => s.type === 'slab' && s.attach && s.mode === 'half');
     const fg = new THREE.Group(); if (half) fg.position.z = (L - 2 * t) / 4; flowers(fg, Wd - 2 * t - 4, half ? (L - 2 * t) / 2 - 4 : L - 2 * t - 4, H * 0.6); g.add(fg);
@@ -1215,8 +1419,8 @@ function buildFlowerbed(g, o, M) {
 }
 function buildSlab(g, o, M) {
   const fb = firstFb(), fh = fb ? (fb.fh || FB_H) : FB_H;
-  if (isDeco(o.stype)) { const y0 = fb && o.attach ? fh - o.t + 0.3 : 0; for (const pc of decoPieces(o.stype)) { const sc = p => [p[0] * o.w, p[1] * o.l]; const me = footPrism(pc.pts.map(sc), o.t, M, o.pol ? 0.7 : 0.3, pc.hole ? pc.hole.map(sc) : null); me.position.y = y0; g.add(me); } return; }
-  const y = o.attach && fb ? (o.mode === 'cover' ? fh : fh * 0.6) : (inFlowerbed(o) ? fh * 0.6 : 0);
+  if (isDeco(o.stype)) { const y0 = fb && o.attach ? fh : 0; for (const pc of decoPieces(o.stype)) { const sc = p => [p[0] * o.w, p[1] * o.l]; const me = footPrism(pc.pts.map(sc), o.t, M, o.pol ? 0.7 : 0.3, pc.hole ? pc.hole.map(sc) : null); me.position.y = y0; g.add(me); } return; }
+  const y = o.attach && fb ? (o.mode === 'cover' ? fh : o.mode === 'flush' ? fh - o.t + 0.05 : fh * 0.6) : (inFlowerbed(o) ? fh * 0.6 : 0);
   const w = o.w, l = o.l, t = o.t, b = o.pol ? 0.8 : 0.35;
   switch (o.stype) {
     case 'chamfer': g.add(sbox(w, t, l, M, 0, y + t / 2, 0, Math.min(2.2, t / 2.2))); break;
@@ -1310,40 +1514,64 @@ function buildMetalBench(g, o) { // wrought-iron sides, wooden slats (customer p
   // backrest slats, leaning back ~14°
   for (let i = 0; i < 4; i++) { const y = 52 + i * 9, z = -22.5 - (y - 52) * 0.25; slat(7, 2.4, y, z, -0.24); }
 }
-function vaseFlowers(g, y, r) {
-  let sd = 5; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
-  const stem = mat('stem', {color:0x2f5a22, roughness:1}), rose = mat('rose', {color:0x7d0f1a, roughness:0.55, envMapIntensity:0.4}), leaf = mat('leaf', {color:0x3e6b2c, roughness:0.9, envMapIntensity:0.2});
-  if (!texCache.roseG) { const pr = [[0, 0], [0.55, 0.1], [0.9, 0.45], [1, 0.8], [0.8, 1], [0.55, 0.92], [0.3, 1.05], [0, 1.1]].map(p => new THREE.Vector2(p[0] * 2, p[1] * 3)); texCache.roseG = new THREE.LatheGeometry(pr, 12); }
-  for (let i = 0; i < 9; i++) { const a = rnd() * 6.28, rr = rnd() * r * 0.55, h = 12 + rnd() * 14, x = Math.cos(a) * rr, z = Math.sin(a) * rr;
-    const s = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.3, h, 5), stem); s.position.set(x * 0.6, y + h / 2, z * 0.6); s.rotation.set(z * 0.025, 0, -x * 0.025); g.add(s);
-    const lf = new THREE.Mesh(new THREE.IcosahedronGeometry(1.4, 0), leaf); lf.scale.set(1, 0.3, 2); lf.position.set(x * 0.8, y + h * 0.55, z * 0.8); lf.rotation.y = a; g.add(lf);
-    const b = new THREE.Mesh(texCache.roseG, rose); b.position.set(x * 1.15, y + h - 1, z * 1.15); b.rotation.set(z * 0.03, rnd() * 6, -x * 0.03); b.castShadow = true; g.add(b); }
+const FL_T = [['mix', 'Красные розы'], ['yellow', 'Жёлтые розы'], ['pink', 'Розовые розы'], ['none', 'Без цветов']];
+const FL_C = {mix:[0x9c0f1c, 0xb3172a], red:[0x9c0f1c, 0xb3172a], yellow:[0xe9b21c, 0xf3c93a], pink:[0xe8a79c, 0xf1bdb2], white:[0xf3eee6, 0xe9b9b4]};
+const lin = c => new THREE.Color(c).convertSRGBToLinear();
+function roseGeo() { // бутон: чаша из лепестков и закрученная середина
+  if (texCache.roseG) return texCache.roseG;
+  const P0 = [], I = [], ring = (n, r0, r1, h0, h1, tw, wob) => { const b = P0.length / 3, N = 30; for (let k = 0; k <= 5; k++) for (let i = 0; i < N; i++) { const t = k / 5, a = i / N * 6.2832 + tw * t, lob = 1 + wob * Math.abs(Math.cos(a * n / 2)), r = (r0 + (r1 - r0) * Math.sin(t * 1.5708)) * (0.86 + 0.14 * lob); P0.push(Math.cos(a) * r, h0 + (h1 - h0) * t * (0.9 + 0.1 * lob), Math.sin(a) * r); }
+    for (let k = 0; k < 5; k++) for (let i = 0; i < N; i++) { const p = b + k * N + i, q = b + k * N + (i + 1) % N; I.push(p, p + N, q, q, p + N, q + N); } };
+  ring(5, 0.25, 1.9, 0, 2.5, 0.2, 0.35); ring(4, 0.2, 1.35, 0.35, 2.9, 0.9, 0.3); ring(3, 0.1, 0.75, 0.6, 3.05, 1.6, 0.3);
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P0, 3)); g.setIndex(I); g.computeVertexNormals(); return texCache.roseG = g;
+}
+function leafGeo() { if (texCache.leafG) return texCache.leafG; const sh = new THREE.Shape(); sh.moveTo(0, 0); sh.quadraticCurveTo(1.7, 1.6, 0, 5); sh.quadraticCurveTo(-1.7, 1.6, 0, 0); const g = new THREE.ShapeGeometry(sh, 5), p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setZ(i, -Math.abs(p.getX(i)) * 0.35 + p.getY(i) * p.getY(i) * 0.03); g.computeVertexNormals(); return texCache.leafG = g; }
+function scatter(g, geo, m, list) { // много одинаковых листьев / цветов одним вызовом отрисовки: list = [x, y, z, масштаб, поворотX, Y, Z]
+  if (!list.length) return; const me = new THREE.InstancedMesh(geo, m, list.length), o = new THREE.Object3D();
+  list.forEach((q, i) => { o.position.set(q[0], q[1], q[2]); o.scale.setScalar(q[3]); o.rotation.set(q[4], q[5], q[6]); o.updateMatrix(); me.setMatrixAt(i, o.matrix); }); me.instanceMatrix.needsUpdate = true; me.castShadow = true; me.frustumCulled = false; g.add(me);
+}
+const leafMats = () => [0x2c5a26, 0x3d7032, 0x24491f].map((c, i) => mat('leafR' + i, {color:lin(c), roughness:0.7, envMapIntensity:0.3, side:THREE.DoubleSide}));
+const roseMats = (C, k) => C.map((c, i) => mat('rose' + k + i, {color:lin(c), roughness:0.6, envMapIntensity:0.35, side:THREE.DoubleSide}));
+function vaseFlowers(g, y, r, col = 'mix') {
+  if (col === 'none') return; let sd = 5; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647, ms = roseMats(FL_C[col] || FL_C.mix, col), stem = mat('stemR', {color:lin(0x3a6a2a), roughness:1}), lm = leafMats(), RO = [[], []], LE = [[], [], []];
+  const N = 19; for (let i = 0; i < N; i++) { const k = Math.sqrt((i + 0.5) / N), a = i * 2.39996, R = k * r * 2.35, h = 23 - k * k * 7 + rnd() * 3, x = Math.cos(a) * R, z = Math.sin(a) * R;
+    RO[i % 2].push([x, y + h, z, 0.95 + rnd() * 0.25, z * 0.05, rnd() * 6, -x * 0.05]);
+    const st = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.22, Math.hypot(h, R * 0.85), 5), stem); st.position.set(x * 0.57, y + h / 2, z * 0.57); st.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(x * 0.85, h, z * 0.85).normalize()); g.add(st); }
+  for (let i = 0; i < 70; i++) { const a = i * 2.39996, k = Math.sqrt((i + 0.5) / 70), R = r * (0.55 + 1.6 * k), h = 2 + k * 5 + rnd() * 9; LE[i % 3].push([Math.cos(a) * R * 0.72, y + h, Math.sin(a) * R * 0.72, 1.25 + rnd() * 0.6, 0.9 + rnd() * 0.5, -a + 1.57, 0]); }
+  RO.forEach((l, i) => scatter(g, roseGeo(), ms[i], l)); LE.forEach((l, i) => scatter(g, leafGeo(), lm[i], l));
+}
+function bushAt(rnd, RO, LE, cx, y, cz, rx, rz, H, nl, nf, k = 1) { // кустик: листва куполом и цветы сверху
+  for (let i = 0; i < nl; i++) { const a = rnd() * 6.283, q = Math.sqrt(rnd()); LE[i % 3].push([cx + Math.cos(a) * q * rx, y + 0.5 + rnd() * H * 0.9 * Math.sqrt(1 - q * q), cz + Math.sin(a) * q * rz, (0.5 + rnd() * 0.35) * k, rnd() * 1.8, rnd() * 6, rnd()]); }
+  for (let i = 0; i < nf; i++) { const a = rnd() * 6.283, q = Math.sqrt(rnd()) * 0.95; RO[i % RO.length].push([cx + Math.cos(a) * q * rx, y + H * (0.25 + 0.72 * Math.sqrt(1 - q * q)), cz + Math.sin(a) * q * rz, (0.42 + rnd() * 0.22) * k, rnd() - 0.5, rnd() * 6, rnd() - 0.5]); } }
+function roseBush(g) { let sd = 9; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647, RO = [[], []], LE = [[], [], []]; bushAt(rnd, RO, LE, 0, 0, 0, 25, 15, 20, 420, 60); roseMats(FL_C.white, 'white').forEach((m, i) => scatter(g, roseGeo(), m, RO[i])); leafMats().forEach((m, i) => scatter(g, leafGeo(), m, LE[i])); }
+function flowers(g, w, l, y) { // клумба в цветнике с грунтом
+  let sd = 11; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647, cols = [[0xb3172a], [0xe9b21c], [0xf3eee6], [0x8a3a86], [0xd9762f]], LE = [[], [], []], nx = Math.max(1, Math.round(w / 17)), nz = Math.max(1, Math.round(l / 19)), RS = cols.map(() => [[]]);
+  for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) { const x = (i + 0.5) / nx * w - w / 2 + (rnd() - 0.5) * 4, z = (j + 0.5) / nz * l - l / 2 + (rnd() - 0.5) * 4, r = 5.2 + rnd() * 1.6; bushAt(rnd, RS[(i * 2 + j * 3) % 5], LE, x, y, z, r, r, 8 + rnd() * 2, 46, 8, 0.9); }
+  RS.forEach((R, i) => scatter(g, roseGeo(), mat('bed' + i, {color:lin(cols[i][0]), roughness:0.7, envMapIntensity:0.3, side:THREE.DoubleSide}), R[0])); leafMats().forEach((m, i) => scatter(g, leafGeo(), m, LE[i]));
 }
 const DECOR_T = ['vase', 'lamp', 'cube', 'book', 'table', 'bench', 'thuja', 'arch'];
-const groupKey = o => (o.type === 'monument' || ((o.type === 'flowerbed' || o.type === 'slab' || isFrame(o) || isSide(o)) && o.attach)) ? 'cx' : 'o' + o.id;
+const groupKey = o => (o.type === 'monument' || ((o.type === 'flowerbed' || o.type === 'slab' || isFrame(o) || isSide(o) || isPart(o)) && o.attach)) ? 'cx' : 'o' + o.id;
 const SMALL_T = ['vase', 'lamp', 'cube', 'book'];
 function slabTop(sl) {
   const fb = firstFb(), fh = fb ? (fb.fh || FB_H) : FB_H;
-  if (isDeco(sl.stype)) return fb && sl.attach ? fh + 0.3 : sl.t;
   const tt = sl.t * (sl.stype === 'steps' ? 2 : 1);
-  if (sl.attach && fb) return (sl.mode === 'cover' ? fh : fh * 0.6) + tt;
+  if (sl.attach && fb) return sl.mode === 'flush' ? fh + 0.05 : (sl.mode === 'cover' ? fh : fh * 0.6) + tt;
   return (inFlowerbed(sl) ? fh * 0.6 : 0) + tt;
 }
 const covers = (q, x, z) => { const e = ext(q); return Math.abs(x - q.x) < e.hx - 1 && Math.abs(z - q.z) < e.hz - 1; };
 function baseLocal(x, z) { const m = mon(), th = -m.rot * Math.PI / 180, dx = x - m.x, dz = z - m.z; return [dx * Math.cos(th) - dz * Math.sin(th), dx * Math.sin(th) + dz * Math.cos(th)]; }
-function onBase(o, x = o.x, z = o.z) { const m = mon(); if (!m || !m.baseOn || !SMALL_T.includes(o.type)) return false; const [lx, d] = baseLocal(x, z), sh = m.shelf ? 1 : 0; return Math.abs(lx) <= m.bl / 2 + sh * 6 && d >= -m.bw / 2 - sh * 2 && d <= m.bw / 2 + sh * 8; }
+function onBase(o, x = o.x, z = o.z) { const m = mon(); if (!m || !m.baseOn || !SMALL_T.includes(o.type)) return false; const [lx, d] = baseLocal(x, z), sh = m.shelf ? 1 : 0; if (S.objs.some(q => isPart(q) && q.prof === 'plan' && partHit(q, x, z))) return true; return Math.abs(lx) <= m.bl / 2 + sh * 6 && d >= -m.bw / 2 - sh * 2 && d <= m.bw / 2 + sh * 8; }
 /* установочные плиты: 2 шт. по 65×195×5, комплекс стоит на них */
 const MP_W = 130, MP_D = 195, MP_H = 5;
 function mpRect() { const m = mon(); if (!S.mplate || S.mplate === 'none' || !m) return null; const f = monFoot(m), th = -m.rot * Math.PI / 180, dist = -f.d / 2 - 5 + MP_D / 2;
   return {x:m.x + dist * Math.sin(th), z:m.z + dist * Math.cos(th), th}; }
 function onMP(x, z) { const r = mpRect(); if (!r) return false; const dx = x - r.x, dz = z - r.z, c = Math.cos(r.th), sn = Math.sin(r.th), lx = dx * c - dz * sn, lz = dx * sn + dz * c; return Math.abs(lx) <= MP_W / 2 + 0.5 && Math.abs(lz) <= MP_D / 2 + 0.5; }
-function supportAt(o, x = o.x, z = o.z) { const y0 = onMP(x, z) ? MP_H : 0; if (!SMALL_T.includes(o.type)) return y0; let y = onBase(o, x, z) ? mon().bh : 0; for (const q of S.objs) if (q.type === 'slab' && !isDeco(q.stype) && covers(q, x, z)) y = Math.max(y, slabTop(q)); return y + y0; }
+function supportAt(o, x = o.x, z = o.z) { const y0 = onMP(x, z) ? MP_H : 0; if (!SMALL_T.includes(o.type)) return y0; let y = onBase(o, x, z) ? mon().bh : 0; for (const q of S.objs) if (q.type === 'slab' && (isDeco(q.stype) ? decoHit(q, x, z) : covers(q, x, z))) y = Math.max(y, slabTop(q)); else if (isPart(q) && (q.prof === 'plan' || q.prof === 'bed') && partHit(q, x, z)) y = Math.max(y, partY(q) + q.c); else if (q.type === 'cube' && q.id !== o.id && o.type !== 'cube' && covers(q, x, z)) y = Math.max(y, supportAt(q) - (onMP(q.x, q.z) ? MP_H : 0) + size(q).h); return y + y0; }
 function ignorePair(a, b) { if (groupKey(a) === groupKey(b)) return true; const t = [a.type, b.type]; return t.includes('slab') && t.includes('flowerbed'); }
 function hits(o, x = o.x, z = o.z) {
-  const e = ext(o, x, z), pad = 2, onSlab = supportAt(o, x, z) > 0;
+  const e = ext(o, x, z), pad = 1, onSlab = supportAt(o, x, z) > 0;
   const ob = onBase(o, x, z);
-  for (const q of S.objs) { if (q.id === o.id || ignorePair(o, q)) continue; if (onSlab && (q.type === 'slab' || q.type === 'flowerbed') && covers(q, x, z)) continue;
-    if (ob && q.type === 'monument') { const [lx, d] = baseLocal(x, z), r = (e.x1 - e.x0) / 2; if (Math.abs(lx) < q.sw / 2 + r && Math.abs(d) < q.st / 2 + r) return q; continue; }
+  for (const q of S.objs) { if (q.id === o.id || ignorePair(o, q) || isPart(q) || isPart(o)) continue; if ((q.type === 'cube' && SMALL_T.includes(o.type) && covers(q, x, z)) || (o.type === 'cube' && SMALL_T.includes(q.type) && Math.abs(q.x - x) < 9 && Math.abs(q.z - z) < 9)) continue; if (onSlab && (q.type === 'slab' || q.type === 'flowerbed') && covers(q, x, z)) continue;
+    if (ob && q.type === 'monument') { const [lx, d] = baseLocal(x, z), r = (e.x1 - e.x0) / 2; if (Math.abs(lx - (q.sx || 0)) < q.sw / 2 + r && Math.abs(d - (q.sz || 0)) < q.st / 2 + r - (q.sy ? 3 : 0)) return q; continue; }
     const f = ext(q); if (e.x0 < f.x1 + pad && e.x1 > f.x0 - pad && e.z0 < f.z1 + pad && e.z1 > f.z0 - pad) return q; }
   return null;
 }
@@ -1400,10 +1628,12 @@ const EX = [
   ['m8', 'Мемориальный комплекс 8', {form:'25', stS:'ua_leznik', stB:'ua_leznik', fb:[{fill:'soil'}], arch:{kind:'portal', col:'round', stone:'ua_leznik'}, vases:2, table:1, fence:{on:true, type:'o4', ball:true}, pw:280, pd:260, podium:20, surface:'tiles'}],
   ['m9', 'Мемориальный комплекс 9', {form:'pm9', size:[70, 146, 8], dlay:[['p', 0.5, 0.3, 16], ['t', 0.5, 0.12, 2.6]], fb:[{fill:'grass'}], vb:[['l', 'vase', 'front']], thuja:2, fence:{on:true, type:'o5', stone:'ua_pokost'}, pw:250, pd:240, surface:'gravel'}]
 ];
-function applyConfig(c) {
+const NO_CX = {sx:0, sy:0, sz:0, trim:null, trim0:null, bush:null, cxSt:null}; // у обычного памятника сдвигов и деталей комплекса нет
+function applyConfig(c, quiet) {
+  S.cx = null;
   const m = mon(), wasDbl = isDbl(m.form), dbl = isDbl(c.form);
   S.objs = S.objs.filter(o => o.type === 'monument'); sel = null;
-  Object.assign(m, {rot:0, x:0, polS:false, polB:false, baseOn:c.base !== false, autoBase:true, btype:c.btype || 'flat', form:c.form, stS:c.stS || null, stB:c.stB || null, shelf:c.shelf || null, split:!!c.split, minBl:c.minBl || 0});
+  Object.assign(m, {rot:0, x:0, polS:false, polB:false, baseOn:c.base !== false, autoBase:true, btype:c.btype || 'flat', form:c.form, stS:c.stS || null, stB:c.stB || null, shelf:c.shelf || null, split:!!c.split, minBl:c.minBl || 0}, NO_CX);
   S.stone = c.stone || 'ua_gabbro'; S.decals = []; S.back = [];
   const sz = c.size || (isExF(c.form) && !dbl ? [Math.round(Math.min(80, Math.max(45, 110 * SH[c.form].ar)) / 5) * 5, 110, 8] : dbl ? [120, 60, 8] : [60, 120, 8]); Object.assign(m, {sw:sz[0], sh:sz[1], st:sz[2], cut:c.cut || ''}); if (!c.minBl && (c.vb || []).some(v => v[2] !== 'front')) m.minBl = m.sw + 36;
   S.plot = {w:c.pw || (dbl ? 280 : 200), d:c.pd || (dbl ? 230 : 230)}; S.surface = c.surface || 'paving'; S.podium = c.podium || 0;
@@ -1432,60 +1662,54 @@ function applyConfig(c) {
   S.decals = c.dlay ? c.dlay.map(([k, fx, fy, v, t]) => k === 'p' || k === 'r' ? {id:uid++, kind:'portrait', cx:Math.round(m.sw * fx), cy:Math.round(m.sh * fy), w:v, h:Math.round(v * 1.3), rot:0, shape:k === 'r' ? 'rect' : 'oval', pt:'portrait', src:null} : {id:uid++, kind:'text', role:'metrika', text:t || DEF_TXT[2], font:'Forum', fs:v, cx:Math.round(m.sw * fx), cy:Math.round(m.sh * fy), rot:0, cut:false}) : dbl ? doubleDecals(m) : defaultDecals(m);
   S.dl = {w:m.sw, h:m.sh, dbl, form:m.form};
   if (!SH[m.form].gen) getImg(`forms/f${m.form}.webp`);
+  if (quiet) return;
   commit(); setView('p34');
 }
 
+
 function applyPreset(id) {
+  S.cx = null;
   const m = mon(), wasDbl = isDbl(m.form);
   S.objs = S.objs.filter(o => o.type === 'monument'); sel = null;
-  Object.assign(m, {rot:0, x:0, polS:false, polB:false, baseOn:true, autoBase:true, btype:'flat', stS:null, stB:null, shelf:null, split:false, minBl:0});
+  Object.assign(m, {rot:0, x:0, polS:false, polB:false, baseOn:true, autoBase:true, btype:'flat', stS:null, stB:null, shelf:null, split:false, minBl:0}, NO_CX);
   S.fence = {on:false, post:0, step:50, ball:false, stone:null, type:'posts', gate:true};
   const dbl = ['p5', 'p6', 'p7', 'p8'].includes(id);
-  S.plot = dbl ? {w:280, d:230} : {w:180, d:220}; S.surface = 'paving'; S.podium = 0; S.env = !dbl || id === 'p7' ? S.env : S.env;
+  S.plot = dbl ? {w:300, d:230} : {w:180, d:230}; S.surface = 'paving'; S.podium = 0; S.env = !dbl || id === 'p7' ? S.env : S.env;
   m.z = -S.plot.d / 2 + 25;
   const fb = (e = {}) => S.objs.push(Object.assign({id:uid++, type:'flowerbed', ftype:'classic', fh:10, x:0, z:0, rot:0, w:60, l:97, auto:true, lenMode:'97', attach:true, fill:'grass', pol:false, stone:null}, e));
   const slab = (e = {}) => S.objs.push(Object.assign({id:uid++, type:'slab', stype:'flat', w:60, l:100, t:5, auto:true, mode:'cover', attach:true, x:0, z:0, rot:0, pol:false, stone:null}, e));
-  const vase = (x, z, v = 3) => S.objs.push({id:uid++, type:'vase', v, ped:true, x, z, rot:0, stone:null, pol:false, fancy:false});
-  const thuja = (x, z) => S.objs.push({id:uid++, type:'thuja', h:180, x, z, rot:0});
-  if (!dbl) {
-    Object.assign(m, {form:'5', sw:60, sh:120, st:8}); S.surface = 'paving'; S.podium = 15;
-    if (id === 'p1') fb({lenMode:'120'});
-    if (id === 'p2') { fb({fill:'soil', lenMode:'120'}); slab(); }
-    if (id === 'p3') slab({auto:false, w:70, l:120, t:8});
-    if (id === 'p4') { fb({fill:'soil', lenMode:'120'}); slab({mode:'inner'}); }
-    if (wasDbl) S.decals = defaultDecals(m); S.dl = null;
-  } else {
-    Object.assign(m, {form:'50', sw:120, sh:60, st:8});
-    if (id === 'p5') { fb(); fb(); }
-    if (id === 'p6') fb({lenMode:'120'});
-    if (id === 'p7') fb();
-    if (id === 'p8') fb({auto:false, w:150, l:90, lenMode:'custom'});
-    if (!wasDbl) S.decals = doubleDecals(m); S.dl = null;
+  const put = o => S.objs.push(Object.assign({id:uid++, rot:0, stone:null, pol:false, fancy:false, v:0}, o));
+  if (!dbl) { // стр. 1 каталога: прямая стела без оформления на цоколе, брусчатка на плите
+    Object.assign(m, {form:'g1', sw:60, sh:120, st:8}); S.podium = 15;
+    if (id === 'p1') fb({lenMode:'117'});
+    if (id === 'p2') { fb({lenMode:'117'}); slab(); }
+    if (id === 'p3') slab({auto:false, w:70, l:120, t:5});
+    if (id === 'p4') { fb({lenMode:'117'}); slab({mode:'flush'}); }
+  } else { // стр. 2–3: прямая горизонтальная стела на узком цоколе, вазы с розами на кубиках по бокам
+    Object.assign(m, {form:'gh1', sw:120, sh:60, st:8, minBl:70});
+    if (id === 'p5') { fb({lx:-49}); fb({lx:49}); }
+    if (id === 'p6') fb();
+    if (id === 'p7') fb({auto:true, fw:130, w:130, l:78, lenMode:'custom'});
+    if (id === 'p8') fb({auto:true, fw:155, w:155, l:72, lenMode:'custom'});
   }
+  S.decals = !dbl ? [] : [['g', 8.5, 47.5, 19, 2], ['p', 48.5, 37.5, 18], ['p', 70, 36, 18], ['t', 17.5, 26, 2.5, 'Имя\nОтчество\n01.01.1900 – 01.01.2000'], ['t', 101.5, 27.5, 2.5, 'Имя\nОтчество\n01.01.1900 – 01.01.2000'], ['t', 60, 9.5, 5.2, 'ФАМИЛИЯ'],
+    ['g', 26, 9.5, 25, id === 'p7' ? 13 : 21, 1], ['g', 93, 9.5, 25, id === 'p7' ? 19 : 21]].map(([k, cx, cy, v, t, fl]) => k === 'p' ? {id:uid++, kind:'portrait', cx, cy, w:v, h:Math.round(v * 1.35), rot:0, shape:'rect', pt:'portrait', src:null} : k === 'g' ? {id:uid++, kind:'gfx', cat:'g', n:t, w:v, ar:1, cx, cy, rot:0, flip:!!fl, def:1} : {id:uid++, kind:'text', role:'metrika', text:t, font:'PT Serif', fs:v, cx, cy, rot:0, cut:false});
+  S.back = []; delete S.decNone; S.dl = {w:m.sw, h:m.sh, dbl, form:m.form};
   fitAll();
-  const f = monFoot(m), zv = m.z + f.d / 2 + 20;
-  if (id === 'p2') { S.objs.push({id:uid++, type:'vase', v:1, ped:false, x:-(f.w / 2 - 10), z:m.z + f.d / 2 + 14, rot:0, stone:null}); }
+  const f = monFoot(m), z0 = m.z + f.d / 2;
+  if (id === 'p2') put({type:'vase', v:1, ped:false, fl:'none', x:-17, z:z0 + 11});
   if (id === 'p3') { const sl = S.objs.find(o => o.type === 'slab'); sl.w = f.w; }
-  if (dbl) { vase(-(m.sw / 2 + 22), zv); vase(m.sw / 2 + 22, zv); }
-  if (id === 'p7' && SHOW_THUJA) { thuja(-(m.sw / 2 + 62), m.z + 10); thuja(m.sw / 2 + 62, m.z + 10); }
-  getImg(`forms/f${m.form}.webp`);
-  commit(); setView('p34');
+  if (dbl) { const vx = m.sw / 2 + {p5:44, p6:20, p7:22, p8:36}[id], vz = z0 + 4; for (const sx of [-1, 1]) { put({type:'cube', v:0, x:sx * vx, z:vz}); put({type:'vase', v:2, ped:false, fl:'red', x:sx * vx, z:vz}); } }
+  commit(); setView(dbl ? 'front' : 'cx');
 }
 function vaseGeom(h, sq) {
-  if (sq) { const g = new THREE.CylinderGeometry(6.5, 5, h, 4, 1); g.rotateY(Math.PI / 4); g.translate(0, h / 2, 0); return g; }
-  const r = h * 0.24, prof = [[0, 0], [0.62, 0], [0.62, 0.04], [0.42, 0.08], [0.36, 0.14], [0.42, 0.2], [0.62, 0.36], [0.78, 0.55], [0.8, 0.66], [0.66, 0.8], [0.6, 0.86], [0.78, 0.94], [0.84, 1], [0.7, 1], [0.6, 0.94], [0, 0.94]];
-  return new THREE.LatheGeometry(prof.map(p => new THREE.Vector2(p[0] * r, p[1] * h)), 40);
-}
-function flowers(g, w, l, y) {
-  const cols = [0xb8262f, 0xe9c74a, 0xf3efe6, 0x9b3a8a, 0xe07a3a], leaf = mat('leaf', {color:0x3e6b2c, roughness:0.9, envMapIntensity:0.2});
-  const n = Math.max(3, Math.round(w * l / 520)); let sd = 11; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
-  const bushG = new THREE.IcosahedronGeometry(1, 1), headG = new THREE.IcosahedronGeometry(1, 0);
-  for (let i = 0; i < n; i++) {
-    const x = (rnd() - 0.5) * (w - 10), z = (rnd() - 0.5) * (l - 10), r = 3.5 + rnd() * 3;
-    const b = new THREE.Mesh(bushG, leaf); b.scale.set(r, r * 0.6, r); b.position.set(x, y + r * 0.35, z); b.castShadow = true; b.receiveShadow = true; g.add(b);
-    const fm = mat('fl' + i % 5, {color:cols[i % 5], roughness:0.7, envMapIntensity:0.3});
-    for (let j = 0; j < 6; j++) { const a = rnd() * 6.28, rr = rnd() * r * 0.8, f = new THREE.Mesh(headG, fm); f.scale.setScalar(0.8 + rnd() * 0.5); f.position.set(x + Math.cos(a) * rr, y + r * 0.6 + rnd() * 1.5, z + Math.sin(a) * rr); g.add(f); }
-  }
+  const r = h * 0.22;
+  if (sq) { const prof = [[1.02, 0], [1.02, 0.1], [0.82, 0.12], [0.8, 0.17], [0.7, 0.2], [0.72, 0.27], [0.95, 0.42], [1.08, 0.54], [1.08, 0.66], [0.88, 0.76], [0.82, 0.86], [0.95, 0.97], [0.95, 1], [0.7, 1]], P0 = [], U = [], I = []; // четырёхгранная ваза
+    for (let f = 0; f < 4; f++) { const a = f * Math.PI / 2, c = Math.cos(a), sn = Math.sin(a), b0 = P0.length / 3; prof.forEach(([q, v], i) => { for (const e of [-1, 1]) { const x = e * q * r, z = q * r; P0.push(x * c + z * sn, v * h, -x * sn + z * c); U.push(e * q * r / 40, v * h / 40); } if (i) { const k = b0 + (i - 1) * 2; I.push(k, k + 1, k + 2, k + 2, k + 1, k + 3); } }); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P0, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setIndex(I); g.computeVertexNormals(); return g; }
+  // точёная ваза, как на фото каталога: ножка, шар, горло с раструбом
+  const prof = [[0, 0], [0.74, 0], [0.76, 0.03], [0.7, 0.06], [0.56, 0.075], [0.6, 0.1], [0.5, 0.125], [0.42, 0.17], [0.46, 0.215], [0.6, 0.27], [0.8, 0.37], [0.96, 0.48], [1.02, 0.57], [1, 0.65], [0.88, 0.72], [0.74, 0.765], [0.72, 0.79], [0.78, 0.8], [0.76, 0.82], [0.7, 0.85], [0.72, 0.9], [0.84, 0.955], [0.96, 0.98], [0.96, 1], [0.78, 1], [0.6, 0.93], [0, 0.93]];
+  return new THREE.LatheGeometry(prof.map(p => new THREE.Vector2(p[0] * r, p[1] * h)), 48);
 }
 function buildObj(o) {
   const g = new THREE.Group();
@@ -1505,26 +1729,36 @@ function buildObj(o) {
       for (let i = 0; i < pa.count; i++) uv.setXY(i, pa.getX(i) / o.sw, pa.getY(i) / o.sh);
       const face = new THREE.Mesh(fg, faceMat); face.position.z = o.st / 2 + 0.03;
       body.castShadow = body.receiveShadow = true; face.receiveShadow = true;
-      const VG = volGeo(o), sg = new THREE.Group(); sg.position.set(-o.sw / 2, bh, 0);
-      const CNo = SH[o.form].cnc || SH[o.form].sunk, cf = CNo ? cncFace(o.form) : null;
+      const VG = volGeo(o), sg = new THREE.Group(); sg.position.set(-o.sw / 2 + (o.sx || 0), bh + (o.sy || 0), o.sz || 0);
+      const CNo = SH[o.form].cnc || SH[o.form].sunk, rel = reliefMeshes(o), cf = CNo && rel ? cncFace(o.form) : null; // пока рельеф не готов, стела остаётся целой
       if (cf) { face.material = cf; if (!cncHidden) cncHidden = new THREE.MeshBasicMaterial({visible:false}); body.material = [cncHidden, o.polS ? stoneMat(sS) : stoneMatte(sS)];
         const bgeo = new THREE.ShapeGeometry(stelaShape(o, true)), bpa = bgeo.attributes.position, buv = bgeo.attributes.uv; for (let i = 0; i < bpa.count; i++) buv.setXY(i, bpa.getX(i) / 40, bpa.getY(i) / 40);
         const bc = new THREE.Mesh(bgeo, stoneMat(sS)); bc.rotation.y = Math.PI; bc.position.set(o.sw, 0, -o.st / 2 + 0.01); bc.receiveShadow = true; sg.add(bc); }
       if (VG) { face.position.z = VG.core / 2 + 0.03; sg.add(face); const vm = volMeshes(o); if (vm) sg.add(...vm); else { body.scale.z = VG.core / Math.max(0.5, o.st); sg.add(body); } }
+      else if (cf && reliefOf(o.form)) { const cw = cncWalls(o, o.polS ? stoneMat(sS) : stoneMatte(sS)); sg.add(cw, face); }
       else sg.add(body, face);
-      const rel = reliefMeshes(o); if (rel) for (const r of rel) { r.position.z = (VG ? VG.core : o.st) / 2 + (CNo ? 0.03 : 0.05); sg.add(r); }
+      if (rel) for (const r of rel) { r.position.z = (VG ? VG.core : o.st) / 2 + (CNo ? 0.03 : 0.05); sg.add(r); }
       if (S.back && S.back.length && !VG) {
         const bgeo = new THREE.ShapeGeometry(stelaShape(o, true)), bpa = bgeo.attributes.position, buv = bgeo.attributes.uv;
         for (let i = 0; i < bpa.count; i++) buv.setXY(i, bpa.getX(i) / o.sw, bpa.getY(i) / o.sh);
         const back = new THREE.Mesh(bgeo, backMat); back.rotation.y = Math.PI; back.position.set(o.sw, 0, -o.st / 2 - 0.03); back.receiveShadow = true; sg.add(back);
       }
+      if (o.trim && SH[o.form].cxo) { const tg = new THREE.Group(), t0 = o.trim0 || [o.sw, o.sh]; tg.scale.set(o.sw / t0[0], o.sh / t0[1], 1); for (const t of o.trim) addTrim(tg, t, o.st / 2 + 0.02); sg.add(tg); }
+      if (o.bush) { const bg = new THREE.Group(); bg.position.set(o.bush.lx, 15, monFoot(o).d / 2 + o.bush.front); roseBush(bg); g.add(bg); }
       g.add(sg); break; }
     case 'flowerbed': buildFlowerbed(g, o, stoneMat(partStone(o).id)); applyPolish(g, o.pol); break;
     case 'slab': buildSlab(g, o, stoneMat(partStone(o).id)); applyPolish(g, o.pol); break;
-    case 'vase': { const v = P.vases[o.v], y0 = o.ped ? 20 : 0, vm = stoneMat(v.stone || 'ua_gabbro', false), foot = Math.max(10, Math.round(v.h * 0.42)); if (o.ped) g.add(sbox(20, 20, 20, stoneMat(partStone(o).id), 0, 10, 0, 0.8));
-      g.add(sbox(foot, 3, foot, stoneMat(v.stone || 'ua_gabbro'), 0, y0 + 1.5, 0, 0.5)); const me = new THREE.Mesh(vaseGeom(v.h - 3, v.sq), vm); me.castShadow = true; me.position.y = y0 + 3; g.add(me); vaseFlowers(g, y0 + v.h - 2, v.h * 0.2); break; }
+    case 'vase': { const v = P.vases[o.v], y0 = o.ped ? 20 : 0, vs = o.free && o.stone ? o.stone : v.stone || 'ua_gabbro', vh = o.vh || v.h, vm = stoneMat(vs, false), foot = Math.max(9, Math.round(vh * 0.36)); if (o.ped) g.add(sbox(20, 20, 20, stoneMat(partStone(o).id), 0, 10, 0, 0.8));
+      if (v.sq) { const gm = vaseGeom(vh, 1), me = new THREE.Mesh(gm, new THREE.MeshPhysicalMaterial().copy(vm)); me.material.flatShading = false; me.castShadow = true; me.position.y = y0; g.add(me); vaseFlowers(g, y0 + vh - 3, vh * 0.17, o.fl); break; }
+      g.add(sbox(foot, 3, foot, stoneMat(vs), 0, y0 + 1.5, 0, 0.5)); const me = new THREE.Mesh(vaseGeom(vh - 3, v.sq), vm); me.castShadow = true; me.position.y = y0 + 3; g.add(me); vaseFlowers(g, y0 + vh - 3, vh * 0.17, o.fl); break; }
     case 'thuja': g.add(thuja(o.h || 160)); break;
-    case 'lamp': { const gm = stoneMat('ua_gabbro'); g.add(sbox(14, 4, 14, gm, 0, 2, 0), sbox(3, 18, 3, gm, -5.5, 13, -5.5), sbox(3, 18, 3, gm, 5.5, 13, 5.5), sbox(3, 18, 3, gm, 5.5, 13, -5.5), sbox(3, 18, 3, gm, -5.5, 13, 5.5));
+    case 'lamp': { const gm = stoneMat('ua_gabbro');
+      if ((P.lamps[o.v] || {}).glass) { const gr = stoneMat('ua_gabbro', false), cy = (r0, r1, h, y, m) => { const q = new THREE.Mesh(new THREE.CylinderGeometry(r0, r1, h, 36), m); q.position.y = y + h / 2; q.castShadow = true; g.add(q); }; // круглая лампадка со стеклом и крестиком (№14)
+        cy(7.6, 7.6, 2, 0, gr); cy(6.6, 7.2, 1.6, 2, gr); cy(7.2, 6.8, 2.2, 3.6, gr); const gd = TRIM.gold(); cy(6.4, 6.4, 1, 5.8, gd); cy(6.4, 6.4, 1, 23, gd);
+        for (let i = 0; i < 4; i++) { const a = Math.PI / 4 + i * Math.PI / 2, q = new THREE.Mesh(new THREE.BoxGeometry(3.4, 17, 0.8), gd); q.position.set(Math.sin(a) * 6, 14.6, Math.cos(a) * 6); q.rotation.y = a; g.add(q); }
+        const gl = new THREE.Mesh(new THREE.CylinderGeometry(5.7, 5.7, 16.4, 30, 1, true), mat('glassR', {color:lin(0xe9cf9f), transparent:true, opacity:0.45, roughness:0.05, emissive:0xff9a3c, emissiveIntensity:0.18, side:THREE.DoubleSide})); gl.position.y = 14.8; g.add(gl); cy(2.4, 2.4, 9, 6.8, mat('candle', {color:lin(0x8a6f55), roughness:0.6}));
+        const dm = new THREE.Mesh(new THREE.SphereGeometry(7.6, 32, 14, 0, 6.2832, 0, 1.5708), gr); dm.scale.y = 0.72; dm.position.y = 24; dm.castShadow = true; g.add(dm); cy(7.6, 7.6, 0.6, 23.6, gr);
+        g.add(sbox(0.7, 6, 0.5, gd, 0, 32.2, 0, 0), sbox(3.4, 0.7, 0.5, gd, 0, 33.4, 0, 0)); break; } g.add(sbox(14, 4, 14, gm, 0, 2, 0), sbox(3, 18, 3, gm, -5.5, 13, -5.5), sbox(3, 18, 3, gm, 5.5, 13, 5.5), sbox(3, 18, 3, gm, 5.5, 13, -5.5), sbox(3, 18, 3, gm, -5.5, 13, 5.5));
       const glass = new THREE.Mesh(new THREE.BoxGeometry(9, 16, 9), mat('glass', {color:0xfff3d6, transparent:true, opacity:0.5, roughness:0.05, emissive:0xff9a3c, emissiveIntensity:0.25})); glass.position.y = 13; g.add(glass);
       const roof = new THREE.Mesh(new THREE.ConeGeometry(10.5, 8, 4), stoneMat('ua_gabbro', false)); roof.rotation.y = Math.PI / 4; roof.position.y = 26; roof.castShadow = true; g.add(roof); break; }
     case 'cube': { const s = size(o); g.add(sbox(s.l, s.h, s.w, stoneMat(partStone(o).id), 0, s.h / 2, 0)); break; }
@@ -1550,8 +1784,8 @@ function addAO(g, o) {
 }
 function buildObjects() {
   disposeTree(objRoot); objRoot.clear();
-  for (const o of S.objs) { const g = buildObj(o); addAO(g, o); g.userData.oid = o.id; objRoot.add(g); }
-  syncPositions();
+  for (const o of S.objs) { let g; try { g = buildObj(o); addAO(g, o); } catch (e) { console.error('buildObj', o.type, e); if (!g) g = new THREE.Group(); } g.userData.oid = o.id; objRoot.add(g); }
+  syncPositions(); busyUI();
 }
 function syncPositions() { for (const g of objRoot.children) { const o = obj(g.userData.oid); if (o) { g.position.set(o.x, supportAt(o), o.z); g.rotation.y = -o.rot * Math.PI / 180; } } updateSelLine(); }
 function updateSelLine() {
@@ -1569,7 +1803,7 @@ function compose() {
   }
   FX.globalCompositeOperation = 'source-over'; FX.fillStyle = partStone(m, 'stS').col; FX.fillRect(0, 0, CW, CH);
   const sf = stoneFace(m, CW, CH); if (sf) FX.drawImage(sf, 0, 0);
-  const ppc = CW / m.sw; for (const d of S.decals) drawDecal(FX, d, ppc, CH);
+  const ppc = CW / m.sw; if (step !== MOD_STEP) for (const d of S.decals) drawDecal(FX, d, ppc, CH); // во вкладке «3D модели» резьбу видно без портрета и надписей
   faceTex.needsUpdate = true;
   if (backMat && S.back && S.back.length) {
     if (FCB.width !== CW || FCB.height !== CH) { FCB.width = CW; FCB.height = CH; if (backTex) backTex.dispose(); backTex = new THREE.CanvasTexture(FCB); backTex.encoding = THREE.sRGBEncoding; backTex.anisotropy = R.capabilities.getMaxAnisotropy(); backMat.map = backTex; backMat.needsUpdate = true; }
@@ -1588,6 +1822,7 @@ function setView(v, instant) {
   const W = S.plot.w, D = S.plot.d, m = mon(), mz = m ? m.z : 0, M = Math.max(W, D), TH = Math.max(120, ...S.objs.map(o => size(o).h || 0)) + (S.podium || 0), ex = Math.max(0, TH - 170);
   let pos, tgt;
   if (v === 'p34') { const k = Math.max(1, 1.25 / Math.max(0.6, cam.aspect)) * (1 + ex / 380); pos = [(W * 0.95 + 70) * k, (140 + M * 0.33) * k + ex * 0.5, (D * 0.8 + 180) * k]; tgt = [0, 35 + ex * 0.45, 0]; }
+  else if (v === 'cx') { const el = 0.23, az = S.objs.filter(o => o.type === 'flowerbed').length > 1 ? 0.38 : 0.56, tf = Math.tan(cam.fov * Math.PI / 360), d = Math.max(TH * 0.66 / tf, 118 / (tf * Math.max(0.5, cam.aspect))) + 40; tgt = [m ? m.x : 0, TH * 0.44, mz + 42]; pos = [tgt[0] + Math.sin(az) * Math.cos(el) * d, tgt[1] + Math.sin(el) * d, tgt[2] + Math.cos(az) * Math.cos(el) * d]; } // ракурс как на фото каталога
   else if (v === 'back') { const hh = Math.max((m ? size(m).h : 120) + (S.podium || 0), TH), tf = Math.tan(cam.fov * Math.PI / 360), dist = Math.max(hh * 0.6 / tf, (W * 0.55) / (tf * Math.max(0.6, cam.aspect))) + 30; tgt = [0, hh * 0.45, mz - 10]; pos = [0, hh * 0.55 + 20, mz - 10 - dist]; }
   else if (v === 'front') { const hh = Math.max((m ? size(m).h : 120) + (S.podium || 0), TH), tf = Math.tan(cam.fov * Math.PI / 360), dist = Math.max(hh * 0.6 / tf, (W * 0.55) / (tf * Math.max(0.6, cam.aspect))) + 30; tgt = [0, hh * 0.45, mz + 30]; pos = [0, hh * 0.55 + 20, mz + 30 + dist]; }
   else { const tf = Math.tan(cam.fov * Math.PI / 360); pos = [0, Math.max(D * 0.62 / tf, W * 0.62 / (tf * Math.max(0.6, cam.aspect))) + 40, 0.01]; tgt = [0, 0, 0]; }
@@ -1677,7 +1912,8 @@ function bindStage() {
     }
   }, true);
   cv.addEventListener('pointermove', e => {
-    if (rsz) { const g = groundAt(e); if (!g) return; const v = Math.round(clamp(2 * Math.abs(rsz.ax === 'w' ? g.x : g.z), 80, 600) / 10) * 10; if (v !== S.plot[rsz.ax]) { S.plot[rsz.ax] = v; rsz.moved = true; buildPlot(); } return; }
+    if (rsz) { const g = groundAt(e); if (!g) return; const w_ = rsz.ax === 'w', mn = Math.min(600, Math.max(80, ...S.objs.map(q => { const e_ = ext(q); return Math.ceil(2 * Math.max(...(w_ ? [-e_.x0, e_.x1] : [-e_.z0, e_.z1])) / 10) * 10; }))), v = Math.round(clamp(2 * Math.abs(w_ ? g.x : g.z), Math.min(mn, S.plot[rsz.ax]), 600) / 10) * 10; // мышью участок нельзя сжать меньше того, что на нём стоит
+      if (v !== S.plot[rsz.ax]) { S.plot[rsz.ax] = v; rsz.moved = true; buildPlot(); } return; }
     if (!drag) { cv.style.cursor = plotEdge(e) === 'w' ? 'ew-resize' : plotEdge(e) === 'd' ? 'ns-resize' : ''; return; } const g = groundAt(e); if (!g) return; const o = obj(drag.id);
     const [x, z] = snapPos(o, g.x + drag.ox, g.z + drag.oz);
     if (x === o.x && z === o.z) return;
@@ -1691,7 +1927,7 @@ function bindStage() {
     downAt = null;
   };
   cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
-  const hideTip = () => { const t = $('#tip'); if (t) t.style.display = 'none'; }; $('#tip').addEventListener('click', hideTip); cv.addEventListener('pointerup', () => setTimeout(hideTip, 4000), {once:true});
+  const hideTip = () => { const t = $('#tip'); if (t) t.style.display = 'none'; }; $('#tip').addEventListener('click', hideTip); cv.addEventListener('pointerup', () => setTimeout(hideTip, 1500), {once:true}); setTimeout(hideTip, 20000);
   cv.addEventListener('dblclick', e => { const id = pick(e); if (id && obj(id).type === 'monument') openFacade(); });
   $('#views').onclick = e => { const b = e.target.closest('button'); if (b) setView(b.dataset.v); };
   $('#zin').onclick = () => zoom(0.8); $('#zout').onclick = () => zoom(1.25);
@@ -1699,7 +1935,8 @@ function bindStage() {
   $('#humT').onclick = () => { S.human = !S.human; commit(); };
   $('#plotChip').onclick = () => { if (fOpen) closeFacade(); step = 5; renderPane(); $('#pane').scrollTop = 0; const i = $('#pane [data-g="pw"]'); if (i) { i.focus(); i.select(); } };
 }
-function zoom(f) { const v = cam.position.clone().sub(ctl.target).multiplyScalar(f); if (v.length() > 40 && v.length() < 1600) cam.position.copy(ctl.target.clone().add(v)); }
+function zoom(f) { if (f < 1 && mon()) { const m = mon(), c = new THREE.Vector3(m.x, Math.min(70, size(m).h * 0.4), m.z + 35 * Math.cos((m.rot || 0) * Math.PI / 180)), d = c.sub(ctl.target).multiplyScalar(0.35); ctl.target.add(d); cam.position.add(d); } // приближаемся к памятнику, а не к середине участка
+  const v = cam.position.clone().sub(ctl.target).multiplyScalar(f); if (v.length() > 40 && v.length() < 1600) cam.position.copy(ctl.target.clone().add(v)); }
 
 /* ---------------- facade editor ---------------- */
 let fOpen = false, fScale = 1;
@@ -1726,14 +1963,14 @@ function renderBoard() {
   const [CW, CH] = faceSize(m), sf = fSide === 'b' ? backFace(m, CW, CH) : stoneFace(m, CW, CH), x = c.getContext('2d');
   if (sf) x.drawImage(sf, 0, 0, c.width, c.height); else { x.fillStyle = partStone(m, 'stS').col; x.fillRect(0, 0, c.width, c.height); }
   const cp = cutPts(m); if (cp) { const k = c.width / m.sw; x.globalCompositeOperation = 'destination-out'; x.beginPath(); cp.forEach(([px, py], i) => { const X = (fSide === 'b' ? m.sw - px : px) * k, Y = (m.sh - py) * k; i ? x.lineTo(X, Y) : x.moveTo(X, Y); }); x.closePath(); x.fill(); x.globalCompositeOperation = 'source-over'; }
-  B.classList.toggle('lt', isLightStone(m));
+  B.classList.toggle('lt', isPale(m));
   B.append(c);
   B.insertAdjacentHTML('beforeend', `<div class="ruler h">${m.sw} см</div><div class="ruler v">${m.sh} см</div><div class="guide" id="guide"></div>`);
   $$('#fside button').forEach(b => b.classList.toggle('on', b.dataset.side === fSide)); $('#ftitle').textContent = fSide === 'b' ? 'Тыльная сторона стелы' : 'Фасад стелы';
   for (const d of DL()) {
     const el = document.createElement('div'); el.className = 'dc' + (d.kind === 'gfx' ? ' gx' : d.kind === 'portrait' && d.pt !== 'color' ? ' bw' : '') + (d.id === dSel ? ' sel' : ''); el.dataset.id = d.id;
-    if (d.kind === 'text') { const t = document.createElement('div'); t.className = 'tx'; t.textContent = d.text; t.style.fontFamily = `"${d.font}"`; const tc = txtColor(d, mon()); t.style.color = tc; t.style.textShadow = tc === '#151515' ? '0 0 2px rgba(255,236,222,.95),0 0 5px rgba(255,236,222,.8),0 0 9px rgba(255,236,222,.5)' : tc === '#d8b24c' ? '0 0 2px rgba(0,0,0,.9),0 0 6px rgba(0,0,0,.6)' : d.cut ? '0 1px 1px rgba(0,0,0,.6)' : '0 0 3px rgba(0,0,0,.6)'; t.style.fontWeight = tc === '#151515' ? '600' : ''; el.append(t); }
-    else { const im = decImg(d), i = document.createElement('img'); i.alt = ''; if (im) i.src = im._url || im.src; el.append(i); }
+    if (d.kind === 'text') { const t = document.createElement('div'); t.className = 'tx'; t.textContent = d.text; t.style.fontFamily = `"${d.font}"`; const tc = txtColor(d, mon()); t.style.color = tc; t.style.textShadow = tc === '#151515' ? '0 0 2px rgba(255,236,222,.95),0 0 5px rgba(255,236,222,.8),0 0 9px rgba(255,236,222,.5)' : tc === '#d8b24c' || tc === '#fff4dc' ? '0 0 2px rgba(0,0,0,.9),0 0 6px rgba(0,0,0,.6)' : d.cut ? '0 -1px 0 rgba(0,0,0,.75),0 1px 0 rgba(255,255,255,.35),0 0 2px rgba(0,0,0,.5)' : '0 0 3px rgba(0,0,0,.6)'; t.style.fontWeight = tc === '#151515' ? '600' : ''; el.append(t); }
+    else { const im = decImg(d), i = document.createElement('img'); i.alt = ''; if (im) i.src = im._url || im.src; if (d.flip) i.style.transform = 'scaleX(-1)'; el.append(i); }
     el.insertAdjacentHTML('beforeend', '<span class="hd rs"></span><span class="hd rt"></span><span class="sz"></span>');
     B.append(el); posEl(el, d);
   }
@@ -1774,37 +2011,58 @@ function addDecal(kind) {
   if (kind === 'name') d = {kind:'text', role:'metrika', text:'ФАМИЛИЯ\nИмя Отчество', font:'Forum', fs:+(m.sw * 0.07).toFixed(1), cx:m.sw / 2, cy:m.sh * 0.4, rot:0, cut:false};
   else if (kind === 'dates') d = {kind:'text', role:'metrika', text:'01.01.1950 – 01.01.2025', font:'Forum', fs:+(m.sw * 0.05).toFixed(1), cx:m.sw / 2, cy:m.sh * 0.3, rot:0, cut:false};
   else if (kind === 'epit') d = {kind:'text', role:'text', text:'Помним, любим, скорбим', font:'Marck Script', fs:+(m.sw * 0.055).toFixed(1), cx:m.sw / 2, cy:m.sh * 0.15, rot:0, cut:false};
-  else if (kind === 'portrait') d = {kind:'portrait', cx:m.sw / 2, cy:m.sh * 0.68, w:Math.round(m.sw * 0.4), h:Math.round(m.sw * 0.52), rot:0, shape:'oval', pt:'portrait', src:null};
+  else if (kind === 'portrait') {
+    // на стеле уже есть место под портрет без фото — фото ставим в него, а не добавляем второй портрет
+    const ph = DL().find(x => x.kind === 'portrait' && !x.src);
+    if (ph) { dSel = ph.id; if (!fOpen) openFacade(); photoFor = ph.id; $('#photoIn').click(); commit(); return; }
+    d = {kind:'portrait', cx:m.sw / 2, cy:m.sh * 0.68, w:Math.round(m.sw * 0.4), h:Math.round(m.sw * 0.52), rot:0, shape:'oval', pt:'portrait', src:null};
+  }
   else return openGfx();
+  if (fSide !== 'b') { const fc = freeCol(m); if (d.kind === 'text') { d.cx = fc.cx; fitText(d, m); const low = Math.min(m.sh * 0.5, ...DL().filter(x => x.kind === 'text').map(x => decBox(x).y0)), was = d.cy; d.cy = low - decBox(d).h / 2 - 2.5; if (kind !== 'epit' && !DL().some(x => x.kind === 'text')) d.cy = was; else if (d.cy < decBox(d).h / 2 + 2 || DL().some(x => { const p = decBox(x), q = decBox(d); return p.x0 < q.x1 && p.x1 > q.x0 && p.y0 < q.y1 && p.y1 > q.y0; })) freeSpot(m, d, DL(), -1); d.cy = +d.cy.toFixed(1); } else if (DL().length) freeSpot(m, d, DL(), 1); }
   d.id = uid++; DL().push(d); dSel = d.id; if (!fOpen) openFacade(); commit();
 }
 function addGfx(cat, n) {
   const m = mon(), im = getImg(`gfx/${cat}${n}.webp`);
-  const mk = ar => { const w = cat === 'g' ? 14 : cat === 'i' ? Math.round(m.sw * 0.4) : Math.round(m.sw * 0.9); const d = {id:uid++, kind:'gfx', cat, n, w, ar, cx:m.sw / 2, cy:clamp(m.sh - w * ar / 2 - 4, 0, m.sh), rot:0}; DL().push(d); dSel = d.id; closeModal(); if (!fOpen) openFacade(); commit(); };
+  const mk = ar => { const w = cat === 'g' ? 14 : cat === 'i' ? Math.round(m.sw * 0.4) : Math.round(m.sw * 0.9); const d = {id:uid++, kind:'gfx', cat, n, w, ar, cx:m.sw / 2, cy:clamp(m.sh - w * ar / 2 - 4, 0, m.sh), rot:0}; if (fSide !== 'b' && (cat === 'g' || cat === 'i')) { const w0 = d.w; for (const k of [1, 0.8, 0.6, 0.45]) { d.w = Math.round(w0 * k); if (freeSpot(m, d, DL(), 1)) break; } } DL().push(d); dSel = d.id; closeModal(); if (!fOpen) openFacade(); commit(); };
   if (ready(im)) mk(im.naturalHeight / im.naturalWidth); else im.addEventListener('load', () => mk(im.naturalHeight / im.naturalWidth), {once:true});
 }
 
 /* ---------------- side pane ---------------- */
-const STEPS = ['Стела', 'Тумба', 'Цветник', 'Надгробие', 'Камень', 'Участок', 'Оформление', 'Декор', 'Смета'];
-const FACADE_STEP = 6;
-let step = 0, formFilter = 'all', exOpen = false, fzQuery = '';
-function renderTabs() { $('#tabs').innerHTML = STEPS.map((s, i) => `<button class="${i === step ? 'on' : ''}" data-s="${i}"><i>${i + 1}</i>${s}</button>`).join(''); $('#prev').disabled = step === 0; $('#next').textContent = step === STEPS.length - 1 ? 'Оставить заявку' : 'Далее →'; }
+const STEPS = ['Стела', 'Тумба', 'Цветник', 'Надгробие', 'Камень', 'Участок', 'Оформление', 'Декор', 'Смета', '3D модели'];
+const FACADE_STEP = 6, SMETA_STEP = 8, MOD_STEP = 9;
+const SHOW_MODS = !/github\.io$/.test(location.hostname) || /[?&]3d\b/.test(location.search); // рабочая вкладка сверки: на открытом сайте прячем, видна по ссылке ?3d
+let step = 0, formFilter = 'all', exOpen = false, cxOpen = true, fzQuery = '';
+function renderTabs() { $('#tabs').innerHTML = STEPS.map((s, i) => i === MOD_STEP && !SHOW_MODS ? '' : `<button class="${i === step ? 'on' : ''}" data-s="${i}"><i>${i + 1}</i>${s}</button>`).join(''); $('#prev').disabled = step === 0; $('#next').textContent = step >= SMETA_STEP ? 'Оставить заявку' : 'Далее →'; }
 const optSel = (opts, val) => opts.map(o => `<option value="${esc(o[0])}"${String(o[0]) === String(val) ? ' selected' : ''}>${esc(o[1])}</option>`).join('');
 function grouped(opts, val) { return opts.map(o => Array.isArray(o[1]) ? `<optgroup label="${esc(o[0])}">${optSel(o[1], val)}</optgroup>` : optSel([o], val)).join(''); }
 function stoneSel(o, f, label = 'Камень') {
   const cur = o[f] || '';
   const by = {}; P.stones.forEach(s => (by[s.c] = by[s.c] || []).push(s));
-  return `<label class="f">${label}<select data-o="${o.id || ''}" data-f="${f}"${o === S.fence ? ' data-g="fstone"' : ''}><option value=""${cur ? '' : ' selected'}>Как основной — ${esc(stone().n)}</option>${Object.entries(by).map(([c, a]) => `<optgroup label="${esc(c)}">${optSel(a.map(s => [s.id, s.n + (s.k === 1 ? '' : ` (+${Math.round((s.k - 1) * 100)}%)`)]), cur)}</optgroup>`).join('')}</select></label>`;
+  return `<label class="f">${label}<select data-o="${o.id || ''}" data-f="${f}"${o === S.fence ? ' data-g="fstone"' : ''}><option value=""${cur ? '' : ' selected'}>Как основной — ${esc(stone().n)}</option>${Object.entries(by).map(([c, a]) => `<optgroup label="${esc(c)}">${optSel(a.map(s => [s.id, s.n + (s.cv ? ' (цветной)' : '')]), cur)}</optgroup>`).join('')}</select></label>`;
 }
 function stelaOpts(o) {
-  const k = partStone(o, 'stS').k;
   if (isDbl(o.form)) return P.doubleSizes.map(s => [`${s.w}x${s.h}x${s.t}`, `${s.w}×${s.h}×${s.t} (Ш×В×Т)`]);
   const groups = {}; P.stela.forEach(s => (groups[s.g] = groups[s.g] || []).push(s));
-  return Object.entries(groups).map(([g, a]) => [g, a.map(s => [`${s.w}x${s.h}x${s.t}`, `${s.h}×${s.w}×${s.t} — ${rub(s.p * k)}`])]);
+  return Object.entries(groups).map(([g, a]) => [g, a.map(s => [`${s.w}x${s.h}x${s.t}`, `${s.h}×${s.w}×${s.t} — ${rub(bigStone('stela', `${s.h}x${s.w}x${s.t}`, {p:s.p}, partStone(o, 'stS')).p)}`])]);
 }
 function nIn(o, f, label, v, min = 1, max = 400) { return `<label class="f">${label}<input type="number" inputmode="decimal" min="${min}" max="${max}" data-o="${o.id}" data-f="${f}" value="${v}"></label>`; }
 const chk = (o, f, label, on) => `<label class="chk"><input type="checkbox" data-o="${o.id}" data-f="${f}"${on ? ' checked' : ''}>${label}</label>`;
 const sumOf = items => items.reduce((a, i) => a + i.p, 0);
+// цена на плитке и в списке размеров = та же функция, что считает смету, поэтому они всегда совпадают
+const isPol = i => /^Полировка фасок/.test(i.n);
+const priceIf = (o, ch) => sumOf(objItems(Object.assign({}, o, ch)).filter(i => !isPol(i)));
+const partIf = (m, ch, cat) => { const q = Object.assign({}, m, ch, {cxSt:null}); return sumOf(objItems(q).filter(i => !isPol(i) && itemCat(q, i) === cat && !/^Прорезь/.test(i.n))); };
+const FB_NEW = {type:'flowerbed', ftype:'classic', fh:10, w:60, l:97 + FB_PL, stone:null}, SLAB_NEW = {type:'slab', stype:'flat', mode:'cover', w:50, l:100, t:5, stone:null};
+function formSize(m, f) { // размер, который получит стела при выборе формы
+  const was = isDbl(m.form), wasK = /^k/.test(m.form), r = {sw:m.sw, sh:m.sh, st:m.st};
+  if (NM(f)) { const z = SH[f].sz; Object.assign(r, {sw:z[0], sh:z[1], st:z[2]}); }
+  else if (FZ(f)) { const z = SH[f].sz; Object.assign(r, {sw:z[0], sh:z[1], st:SH[f].cnc ? clamp(Math.round(SH[f].cnc.mm[2] / 10), 5, 20) : m.st || 5}); }
+  else if (f === 'k0') Object.assign(r, {sw:70, sh:100, st:12});
+  else if (isExF(f) && !isDbl(f)) Object.assign(r, {sh:110, sw:Math.round(Math.min(80, Math.max(45, 110 * SH[f].ar)) / 5) * 5, st:8});
+  else if (/^k/.test(f) && !wasK) Object.assign(r, {sw:60, sh:120, st:8}); else if (!/^k/.test(f) && wasK && !isDbl(f)) Object.assign(r, {sw:50, sh:100, st:5});
+  if (isDbl(f) !== was && !NM(f) && !FZ(f)) Object.assign(r, isDbl(f) ? {sw:100, sh:50, st:5} : {sw:50, sh:100, st:5});
+  return r;
+}
 const priceTxt = items => (items.some(i => i.est) ? '≈ ' : '') + rub(sumOf(items));
 function stelaCard(o) {
   const key = `${o.sw}x${o.sh}x${o.st}`, std = isDbl(o.form) ? P.doubleSizes.some(s => `${s.w}x${s.h}x${s.t}` === key) : P.stela.some(s => `${s.w}x${s.h}x${s.t}` === key);
@@ -1821,18 +2079,19 @@ function baseCard(o) {
   return `<section class="card${o.baseOn ? '' : ' off'}"><div class="ch"><div><b>Подставка (тумба)</b><small>длина × ширина × высота</small></div><em>${o.baseOn ? priceTxt(p) : 'нет'}</em></div>
   ${chk(o, 'baseOn', 'Подставка есть', o.baseOn)}
   ${o.baseOn ? `<label class="f">Тип<select data-o="${o.id}" data-f="btype">${optSel(BASE_T.map(t => [t[0], t[1]]), o.btype)}</select></label>${chk(o, 'autoBase', 'Подбирать под стелу автоматически', o.autoBase)}
-  <label class="f">Размер по прайсу<select data-o="${o.id}" data-f="basePreset">${bstd ? '' : '<option value="">Свой размер</option>'}${optSel(P.base.map(b => [`${b.l}x${b.w}x${b.h}`, `${b.l}×${b.w}×${b.h} — ${rub(b.p * k)}`]), bstd ? bkey : '')}</select></label>
+  <label class="f">Размер по прайсу<select data-o="${o.id}" data-f="basePreset">${bstd ? '' : '<option value="">Свой размер</option>'}${optSel(P.base.map(b => [`${b.l}x${b.w}x${b.h}`, `${b.l}×${b.w}×${b.h} — ${rub(partIf(o, {bl:b.l, bw:b.w, bh:b.h}, 'base'))}`]), bstd ? bkey : '')}</select></label>
   <div class="row">${nIn(o, 'bl', 'Длина', o.bl, 20, 300)}${nIn(o, 'bw', 'Ширина', o.bw, 10, 100)}${nIn(o, 'bh', 'Высота', o.bh, 5, 60)}</div>
   ${stoneSel(o, 'stB')}${chk(o, 'polB', `Полировка фасок (+${rub(P.polish.base)})`, o.polB)}` : ''}</section>`;
 }
+function fbPresetPrice(o, f) { const sd = FB_STD.find(s => FB_ALIAS[`${s[0]}x${s[1]}`] === `${f.l}x${f.w}`); return priceIf(o, sd ? {l:sd[0] + FB_PL, w:sd[1], sk:null} : {l:f.l + FB_PL, w:f.w, sk:null}); }
 function fbCard(o) {
-  const k = partStone(o).k, key = `${Math.max(o.l, o.w)}x${Math.min(o.l, o.w)}`, std = P.flowerbeds.some(f => `${f.l}x${f.w}` === key) || key === '100x60' || !!FB_ALIAS[key] || FB_STD.some(s => `${s[0]}x${s[1]}` === key);
-  return `<section class="card"><div class="ch"><div><b>Цветник</b><small>длина × ширина, балка 10×8 см</small></div><em>${priceTxt(objItems(o))}</em></div>
+  const k = partStone(o).k, ln = o.l - FB_PL, key = `${Math.max(ln, o.w)}x${Math.min(ln, o.w)}`, std = P.flowerbeds.some(f => `${f.l}x${f.w}` === key) || key === '100x60' || !!FB_ALIAS[key] || FB_STD.some(s => `${s[0]}x${s[1]}` === key);
+  return `<section class="card"><div class="ch"><div><b>Цветник</b><small>${fbDim(o)}, балка 10×8 см</small></div><em>${priceTxt(objItems(o))}</em></div>
   <div class="row2"><label class="f">Тип<select data-o="${o.id}" data-f="ftype">${optSel(FB_T.map(t => [t[0], t[1]]), o.ftype)}</select></label><label class="f">Высота балки<select data-o="${o.id}" data-f="fh">${optSel([[10, '10 см'], [15, '15 см'], [20, '20 см']], o.fh || 10)}</select></label></div>
   ${chk(o, 'auto', 'Ширина по подставке автоматически', o.auto)}
   <label class="f">Длина<select data-o="${o.id}" data-f="lenMode">${optSel(FB_STD.map(s => [String(s[0]), `${s[0]}×${s[1]} — под плиту ${s[2]}×${s[3]}`]).concat([['plot', 'До края участка'], ['custom', 'Своя']]), o.auto ? normLen(o.lenMode) : 'custom')}</select></label>
-  <label class="f">Размер по прайсу<select data-o="${o.id}" data-f="fbPreset">${std ? '' : '<option value="">Свой размер</option>'}${optSel(P.flowerbeds.map(f => [`${f.l}x${f.w}`, `${f.l}×${f.w} — ${rub(f.p * k)}`]), std ? (key === '100x60' ? '100x50' : key) : '')}</select></label>
-  <div class="row2">${nIn(o, 'l', 'Длина, см', o.l, 30, 300)}${nIn(o, 'w', 'Ширина, см', o.w, 30, 300)}</div>
+  <label class="f">Размер по прайсу<select data-o="${o.id}" data-f="fbPreset">${std ? '' : '<option value="">Свой размер</option>'}${optSel(P.flowerbeds.map(f => [`${f.l}x${f.w}`, `${f.l}×${f.w} — ${rub(fbPresetPrice(o, f))}`]), std ? (key === '100x60' ? '100x50' : key) : '')}</select></label>
+  <div class="row2">${nIn(o, 'l', 'Длина с передней палкой, см', o.l, 30, 300)}${nIn(o, 'w', 'Ширина, см', o.w, 30, 300)}</div>
   ${o.ftype === 'round' || o.ftype === 'arch' ? '' : `<div class="skt"><div class="skh"><b>Палки цветника</b>${o.sk ? `<button class="lnk" data-skreset="${o.id}">↺ по размеру цветника</button>` : '<small>считаются по размеру цветника</small>'}</div>
   <table><tr><th></th><th>Длина</th><th>Высота</th><th>Толщ.</th><th>Цена</th></tr>${fbSticks(o).map((s, i) => { const r = stickPrice(s); return `<tr><td>${esc(s.n)}</td>${['l', 'h', 't'].map(k => `<td><input type="number" inputmode="decimal" min="3" max="300" data-o="${o.id}" data-f="sk.${i}.${k}" value="${s[k]}"></td>`).join('')}<td>${rub(r.p * partStone(o).k)}${r.est ? '*' : ''}</td></tr>`; }).join('')}</table>
   <small class="hint">Цена палки — по прайсу «Цветник — палки» (ближайшая длина вверх), сечение 10×8 см; другое сечение — пропорционально, со звёздочкой.</small></div>`}
@@ -1845,8 +2104,9 @@ function slabCard(o) {
   return `<section class="card"><div class="ch"><div><b>Надгробная плита</b><small>длина × ширина × толщина</small></div><em>${priceTxt(objItems(o))}</em></div>
   ${chk(o, 'auto', 'Подгонять под цветник автоматически', o.auto)}
   <div class="row2"><label class="f">Тип<select data-o="${o.id}" data-f="stype">${optSel(SLAB_T.concat(SLAB_DECO).map(t => [t[0], t[1]]), o.stype)}</select></label><label class="f">Как лежит<select data-o="${o.id}" data-f="mode">${optSel(SLAB_MODE.map(t => [t[0], t[1]]), o.mode)}</select></label></div>
-  <label class="f">Размер по прайсу<select data-o="${o.id}" data-f="slabPreset">${std ? '' : '<option value="">Свой размер</option>'}${optSel(P.plates.map(f => [`${f.l}x${f.w}x${f.t}`, `${f.l}×${f.w}×${f.t} — ${rub(f.p * k)}`]), std ? key : '')}</select></label>
+  <label class="f">Размер по прайсу<select data-o="${o.id}" data-f="slabPreset">${std ? '' : '<option value="">Свой размер</option>'}${optSel(P.plates.map(f => [`${f.l}x${f.w}x${f.t}`, `${f.l}×${f.w}×${f.t} — ${rub(priceIf(o, {l:f.l, w:f.w, t:f.t}))}`]), std ? key : '')}</select></label>
   <div class="row">${nIn(o, 'l', 'Длина', o.l, 30, 300)}${nIn(o, 'w', 'Ширина', o.w, 20, 300)}${nIn(o, 't', 'Толщина', o.t, 3, 15)}</div>
+  ${(() => { const fb = firstFb(); if (!fb || !o.attach || o.mode !== 'cover' ) return ''; const room = Math.floor(slabRoom(fb)); return o.l > room ? `<p class="hint warn">Плита ${o.l} см закроет переднюю палку цветника: помещается ${room} см. Уменьшите плиту или удлините цветник до ${o.l - room + fb.l} см.</p>` : `<p class="hint">Плита лежит от подставки и опирается на переднюю палку на ${Math.max(0, FB_REST - (room - o.l))} см, остальная палка открыта (место ${room} см).</p>`; })()}
   ${chk(o, 'attach', 'Привязана к цветнику / памятнику', o.attach)}${stoneSel(o, 'stone')}${chk(o, 'pol', `Полировка фасок (+${rub(P.polish.slab)})`, o.pol)}
   <div class="acts"><button class="btn sm" data-del="${o.id}">Убрать плиту</button></div></section>`;
 }
@@ -1856,16 +2116,17 @@ function objFields(o) {
     case 'monument': return stelaCard(o) + baseCard(o);
     case 'flowerbed': return fbCard(o);
     case 'slab': return slabCard(o);
-    case 'vase': return vsel(P.vases, v => `${v.n} — ${rub(v.p)}`) + chk(o, 'ped', `На постаменте 20×20×20 (+${rub(P.cubes[1].p * partStone(o).k)})`, o.ped);
+    case 'vase': return vsel(P.vases, v => `${v.n} — ${rub(v.p)}`) + `<label class="f">Цветы в вазе (для вида)<select data-o="${o.id}" data-f="fl">${optSel(FL_T, o.fl === 'red' ? 'mix' : o.fl || 'mix')}</select></label>` + chk(o, 'ped', `На постаменте 20×20×20 (+${rub(P.cubes[1].p * partStone(o).k)})`, o.ped);
     case 'thuja': return `<label class="f">Высота<select data-o="${o.id}" data-f="h">${optSel([[120, '120 см'], [160, '160 см'], [200, '200 см']], o.h || 160)}</select></label><p class="hint">Живое растение для наглядности, в смету не входит.</p>`;
     case 'lamp': return vsel(P.lamps, v => `${v.n} — ${rub(v.p)}`);
-    case 'arch': { const fr = isFrame(o);
+    case 'arch': { if (isPart(o)) return `<p class="hint">Деталь комплекса, размер ${esc(o.pd)} см. Можно сменить камень или удалить деталь: цена пересчитается.</p>` + stoneSel(o, 'stone'); const fr = isFrame(o);
       if (isSide(o)) return `<label class="f">Элемент<select data-o="${o.id}" data-f="kind">${optSel(ARCH_K, o.kind)}</select></label>`
         + `<label class="f">Где стоит<select data-o="${o.id}" data-f="side">${optSel(SIDE_T, o.side)}</select></label>`
         + (o.kind === 'cross' ? `<label class="f">Форма креста<select data-o="${o.id}" data-f="ctype">${optSel(CROSS_T, o.ctype)}</select></label>` : '')
         + `<div class="row2">${nIn(o, 'ah', 'Высота, см', o.h, 30, 300)}${nIn(o, 'aw', o.kind === 'cross' ? 'Размах перекладины, см' : 'Ширина, см', o.w, 8, 150)}${o.kind === 'cross' ? nIn(o, 'ac', 'Толщина бруса, см', o.c, 6, 30) : ''}</div>`
         + chk(o, 'auto', 'Размер — по стеле', o.auto !== false) + chk(o, 'attach', 'Стоит на тумбе у стелы', o.attach)
         + stoneSel(o, 'stone') + `<p class="hint">Обычно другого цвета, чем стела: красный, серый. Цена ориентировочная.</p>`;
+      if (o.kind === 'post') return `<label class="f">Элемент<select data-o="${o.id}" data-f="kind">${optSel(ARCH_K, o.kind)}</select></label><label class="f">Размер по прайсу<select data-o="${o.id}" data-f="v">${optSel((P.pylons || []).map((e, i) => [i, `${e[0]}×${e[1]}×${e[2]} — ${rub(pylonPrice(e[0], e[1], partStone(o)).p)}`]), o.v || 0)}</select></label>` + stoneSel(o, 'stone');
       return `<label class="f">Элемент<select data-o="${o.id}" data-f="kind">${optSel(ARCH_K, o.kind)}</select></label>`
         + `<label class="f">${o.kind === 'column' ? 'Колонна' : o.kind === 'balustrade' ? 'Балясины' : 'Колонны'}<select data-o="${o.id}" data-f="col">${optSel(o.kind === 'balustrade' ? COL_ST.slice(2) : COL_ST, o.col)}</select></label>`
         + (o.kind === 'arch' ? `<label class="f">Верх арки<select data-o="${o.id}" data-f="top">${optSel([['round', 'Полукруглый'], ['ogee', 'Кокошник (луковичный)']], o.top || 'round')}</select></label>` : '')
@@ -1890,42 +2151,126 @@ function typeTiles(list, cur, attr, priceFn, none) {
   return `<div class="types">${no}${list.map(t => `<button data-${attr}="${t[0]}" class="${cur === t[0] ? 'on' : ''}">${t[3]}<span>${esc(t[1])}</span>${priceFn ? `<small>${priceFn(t)}</small>` : ''}</button>`).join('')}</div>`;
 }
 let lastPaneStep = -1;
+/* ---------------- вкладка «3D модели»: сверка файлов с номерами каталога ---------------- */
+const MD = window.MODS || {ss:[], cs:[], list:[], cat:{}};
+let modF = 'all', modQ = '', modCur = -1, modBare = false, modTimer = 0, modSt = '';
+let MN = {at:0, m:{}}; // имя файла -> {n:'136, 220', ok:1} или {no:1}
+try { const q = JSON.parse(localStorage.getItem('pamyatnik-stlnum') || 'null'); if (q && q.m) MN = q; } catch (e) {}
+const catShow = k => k.replace(/^47a$/, '47-1').replace(/^47b$/, '47-2');
+const catKey = t => { t = t.toLowerCase().replace(/^№/, ''); return t === '47-1' || t === '47а' ? '47a' : t === '47-2' || t === '47б' ? '47b' : t; };
+const modNums = s => String(s || '').split(/[\s,;+]+/).map(catKey).filter(Boolean);
+function modSprite(r, pre, sizes, bw, bh) {
+  const k = Math.min(bw / r[3], bh / r[4]), [W, H] = sizes[r[0]];
+  return `<i class="spr" style="width:${(r[3] * k).toFixed(1)}px;height:${(r[4] * k).toFixed(1)}px;background:url(forms/${pre}${r[0]}.webp?v=${ASSET_V}) ${(-r[1] * k).toFixed(1)}px ${(-r[2] * k).toFixed(1)}px/${(W * k).toFixed(1)}px ${(H * k).toFixed(1)}px"></i>`;
+}
+const modVal = i => { const x = MD.list[i], u = MN.m[x[0]]; return u && u.n !== undefined ? u.n : u && u.no ? '' : x[3].map(catShow).join(', '); };
+const modDone = i => { const u = MN.m[MD.list[i][0]]; return !!(u && (u.ok || u.no)); };
+function modCat(i) {
+  const u = MN.m[MD.list[i][0]]; if (u && u.no) return '<em>Нет в каталоге</em>';
+  const ns = modNums(modVal(i)); if (!ns.length) return '<em>Номера пока нет</em>';
+  const a = ns.filter(n => MD.cat[n]).slice(0, 2), bad = ns.filter(n => !MD.cat[n]);
+  return a.map(n => `<span>${modSprite(MD.cat[n], 'lk', MD.cs, a.length > 1 ? 68 : 146, 178)}<small>№${catShow(n)}</small></span>`).join('') + (bad.length ? `<em>№${esc(bad.join(', '))} в каталоге нет</em>` : '');
+}
+const modBadge = i => { const x = MD.list[i], u = MN.m[x[0]]; return u && u.no ? '<b class="ok">нет в каталоге</b>' : u && u.ok ? '<b class="ok">проверено</b>' : x[3].length ? `<b>сейчас №${x[3].map(catShow).join(', ')}</b>` : '<b class="no">без номера</b>'; };
+function modCard(i) {
+  const x = MD.list[i], u = MN.m[x[0]] || {};
+  return `<section class="mcard${i === modCur ? ' on' : ''}" data-mc="${i}"><header><u>${i + 1}</u><span>${esc(x[0])}</span><i class="bdg">${modBadge(i)}</i></header>
+  <div class="mimg">${x[2] ? `<button data-mform="${x[1]}" data-mi="${i}" title="Поставить в 3D и покрутить">${modSprite(x[2], 'ls', MD.ss, 146, 178)}<small>3D-файл · показать</small></button>` : '<div><em>Файл битый</em></div>'}<div class="mcat">${modCat(i)}</div></div>
+  ${x[6] ? `<p>${esc(x[6])}</p>` : ''}${x[4].length ? `<p>Элемент уже стоит в №${x[4].map(catShow).join(', ')}</p>` : ''}
+  <div class="mrow"><label>Номер <input data-mn="${i}" value="${esc(modVal(i))}" placeholder="—" autocomplete="off" aria-label="Номер по каталогу для ${esc(x[0])}"></label><button class="btn sm${u.ok ? ' pri' : ''}" data-mok="${i}">Верно</button><button class="btn sm${u.no ? ' pri' : ''}" data-mno="${i}">Нет в каталоге</button></div></section>`;
+}
+function modList() {
+  const q = modQ.trim().toLowerCase(), n = catKey(q);
+  return MD.list.map((x, i) => i).filter(i => { const x = MD.list[i]; return (modF === 'num' ? x[3].length : modF === 'nonum' ? !x[3].length : modF === 'left' ? !modDone(i) : modF === 'done' ? modDone(i) : true) && (!q || x[0].toLowerCase().includes(q) || modNums(modVal(i)).includes(n) || String(i + 1) === q); });
+}
+const modStat = () => `Проверено ${MD.list.filter((x, i) => modDone(i)).length} из ${MD.list.length}${modSt ? ' · ' + modSt : ''}`;
+function modChips() {
+  const c = f => MD.list.filter((x, i) => f(x, i)).length;
+  return [['all', 'Все', MD.list.length], ['nonum', 'Без номера', c(x => !x[3].length)], ['num', 'С номером', c(x => x[3].length)], ['left', 'Не проверены', c((x, i) => !modDone(i))], ['done', 'Проверены', c((x, i) => modDone(i))]].map(([k, n, q]) => `<button class="${modF === k ? 'on' : ''}" data-mfl="${k}">${n} <small>${q}</small></button>`).join('');
+}
+function modsPane() {
+  const L = modList();
+  return `<h2>3D модели</h2><p class="hint">Слева файл, справа фото каталога с этим номером. Нажмите на файл, чтобы покрутить модель в 3D. Несколько номеров пишите через запятую. Всё сохраняется само.</p>
+  <div class="mfl" id="modFl">${modChips()}</div>
+  <div class="fzbar"><label>Найти <input id="modQ" type="search" placeholder="имя файла или номер" value="${esc(modQ)}"></label></div>
+  <div class="mst"><span id="modSt">${modStat()}</span><button class="btn sm" data-mcopy>Скопировать список</button></div><textarea id="modTx" hidden readonly rows="6" aria-label="Список номеров"></textarea>
+  <div id="modL">${L.length ? L.map(modCard).join('') : '<p class="hint">Здесь пусто. Выберите другой фильтр или измените поиск.</p>'}</div>`;
+}
+function modUpd(i, inp) {
+  const c = $(`[data-mc="${i}"]`); if (!c) return; const u = MN.m[MD.list[i][0]] || {};
+  c.querySelector('.bdg').innerHTML = modBadge(i); c.querySelector('.mcat').innerHTML = modCat(i);
+  c.querySelector('[data-mok]').classList.toggle('pri', !!u.ok); c.querySelector('[data-mno]').classList.toggle('pri', !!u.no); if (!inp) c.querySelector('[data-mn]').value = modVal(i);
+  $('#modSt').textContent = modStat(); $('#modFl').innerHTML = modChips();
+}
+function modSave() {
+  MN.at = Date.now(); const json = JSON.stringify(MN); try { localStorage.setItem('pamyatnik-stlnum', json); } catch (e) {}
+  modSt = 'сохраняю…'; clearTimeout(modTimer);
+  modTimer = setTimeout(async () => {
+    if (DB && CAN_EDIT) { try { await DB.doc('config/stlnum').set({json:JSON.stringify(MN), at:new Date().toISOString()}); modSt = 'сохранено'; } catch (e) { modSt = 'сохранено только в этом браузере'; } } else modSt = 'сохранено в этом браузере';
+    const q = $('#modSt'); if (q) q.textContent = modStat();
+  }, 700);
+}
+function modMark(i, k) {
+  const f = MD.list[i][0], u = MN.m[f] || {};
+  if (k === 'ok') { if (u.ok) { delete u.ok; MN.m[f] = u; if (u.n === undefined) delete MN.m[f]; } else { const n = modVal(i); if (!modNums(n).length) { const q = $(`[data-mn="${i}"]`); if (q) q.focus(); return; } MN.m[f] = {n, ok:1}; } }
+  else if (u.no) delete MN.m[f]; else MN.m[f] = {no:1};
+  modSave(); modUpd(i);
+}
+function modType(i, v) {
+  const f = MD.list[i][0], was = MD.list[i][3].map(catShow).join(', '); v = v.trim();
+  if (v === was || (!v && !was)) delete MN.m[f]; else if (!v) MN.m[f] = {n:''}; else MN.m[f] = modNums(v).every(n => MD.cat[n]) ? {n:v, ok:1} : {n:v};
+  modSave(); modUpd(i, true);
+}
+const modText = () => MD.list.map((x, i) => { const u = MN.m[x[0]]; if (!u) return ''; const was = x[3].map(catShow).join(', '); return `${i + 1}. ${x[0]} → ${u.no ? 'нет в каталоге' : u.n ? '№' + u.n : 'номер убран'}${was && (u.no || u.n !== was) ? ` (было №${was})` : ''}`; }).filter(Boolean).join('\n');
+async function modCopy() {
+  const t = modText(); if (!t) { modSt = 'пока нечего копировать: отметьте хотя бы одну модель'; $('#modSt').textContent = modStat(); return; }
+  const a = $('#modTx'); a.hidden = false; a.value = t; a.select();
+  try { await navigator.clipboard.writeText(t); modSt = 'список скопирован'; } catch (e) { modSt = 'список выделен — нажмите Ctrl+C'; } $('#modSt').textContent = modStat();
+}
+function leaveMods() { if (step === MOD_STEP) { step = SMETA_STEP; renderPane(); compose(); } }
+document.addEventListener('input', e => {
+  const t = e.target; if (!t) return;
+  if (t.dataset && t.dataset.mn !== undefined) modType(+t.dataset.mn, t.value);
+  else if (t.id === 'modQ') { modQ = t.value; const L = modList(); $('#modL').innerHTML = L.length ? L.map(modCard).join('') : '<p class="hint">Здесь пусто. Выберите другой фильтр или измените поиск.</p>'; }
+});
+function modLoad(json) { try { const q = JSON.parse(json); if (q && q.m && (q.at || 0) > (MN.at || 0)) { MN = q; if (step === MOD_STEP) renderPane(); } } catch (e) {} }
 function renderPane() {
   const keep = lastPaneStep === step ? $('#pane').scrollTop : 0; lastPaneStep = step;
+  if ((step === MOD_STEP) !== modBare) { modBare = step === MOD_STEP; scheduleCompose(); }
   renderTabs(); const m = mon(); let h = '';
   if (step === 0) {
     if (!SHOW_EX && formFilter === 'ex') formFilter = 'all';
-    const fzq = (fzQuery || '').trim().replace(/\s+/g, ''); const flt = f => !SHOW_SCULPT && NM(f) && SH[f].cat === 'sculpt' ? false : FZ(f) ? formFilter === 'frez' && (!fzq || SH[f].fz === fzq || SH[f].fz.startsWith(fzq + '-') || (fzq.length >= 2 && SH[f].fz.startsWith(fzq))) : formFilter === 'frez' ? false : !SHOW_EX && isExF(f) ? f === m.form : formFilter === 'all' ? true : formFilter === 'sculpt' || formFilter === 'cast' ? !!NM(f) && SH[f].cat === formFilter : NM(f) ? false : formFilter === 'ex' ? isExF(f) : isExF(f) ? false : formFilter === 'gen' ? !!GEN[f] : GEN[f] && formFilter !== 'dbl' ? false : formFilter === 'cross' ? isCross(f) : formFilter === 'dbl' ? isDbl(f) : formFilter === 'fig' ? FIGURE_FORMS.includes(f) && !isCross(f) : (!isDbl(f) && !isCross(f) && !FIGURE_FORMS.includes(f) && ((P.carve[f] || [0])[0] <= 3500) === (formFilter === 'simple'));
+    const fzq = (fzQuery || '').trim().replace(/\s+/g, ''); const flt = f => GEN[f] && GEN[f].cxo ? f === m.form : !SHOW_SCULPT && NM(f) && SH[f].cat === 'sculpt' ? false : FZ(f) ? formFilter === 'frez' && (!fzq || SH[f].fz === fzq || SH[f].fz.startsWith(fzq + '-') || (fzq.length >= 2 && SH[f].fz.startsWith(fzq)) || (fzq.length >= 2 && !!SH[f].fzn && SH[f].fzn.toLowerCase().replace(/\s+/g, '').includes(fzq.toLowerCase()))) : formFilter === 'frez' ? false : !SHOW_EX && isExF(f) ? f === m.form : formFilter === 'all' ? true : formFilter === 'sculpt' || formFilter === 'cast' ? !!NM(f) && SH[f].cat === formFilter : NM(f) ? false : formFilter === 'ex' ? isExF(f) : isExF(f) ? false : formFilter === 'gen' ? !!GEN[f] : GEN[f] && formFilter !== 'dbl' ? false : formFilter === 'cross' ? isCross(f) : formFilter === 'dbl' ? isDbl(f) : formFilter === 'fig' ? FIGURE_FORMS.includes(f) && !isCross(f) : (!isDbl(f) && !isCross(f) && !FIGURE_FORMS.includes(f) && ((P.carve[f] || [0])[0] <= 3500) === (formFilter === 'simple'));
     const list = FORMS.filter(flt), k = partStone(m, 'stS').k;
-    h = `<h2>Готовые комплексы</h2><p class="hint">Из каталога мастерской. Нажмите — и комплекс соберётся на участке, дальше любую часть можно поменять.</p><div class="presets">${PRESETS.filter(p => SHOW_THUJA || p[0] !== 'p7').map(([k, n]) => `<button data-preset="${k}"><img src="parts/${k}.webp" alt="" loading="lazy"><span>${n}</span></button>`).join('')}</div>
+    h = `<h2>Готовые комплексы</h2><p class="hint">Из каталога мастерской. Нажмите — и комплекс соберётся на участке, дальше любую часть можно поменять.</p><div class="presets">${PRESETS.map(([k, n]) => `<button data-preset="${k}"><img src="parts/${k}.webp" alt="" loading="lazy"><span>${n}</span></button>`).join('')}</div>
+    <details class="pe" id="cxBox" style="margin-bottom:14px"${cxOpen ? ' open' : ''}><summary>Комплексы из каталога — цены по прайсу <small>${CX.length}</small></summary><p class="hint" style="margin:0 12px 8px">Цена комплекса — как в прайсе. Если поменять часть комплекса (камень, размер, вазу), цена этой части пересчитается. Стела пустая, как на фото каталога.${cxCur() && !S.decals.length ? ' <button class="lnk" data-cxdec>Добавить портрет, ФИО и даты</button>' : ''}${cxCur() ? ` Сейчас: <b>${esc(cxCur().C.name)}, ${esc(cxCur().V.lab)}</b>.` : ''}</p><div class="cxl">${CX.map(c => `<div class="cxi${S.cx && S.cx.id === c.id ? ' on' : ''}"><img src="parts/${c.ex || 'c39'}.webp" alt="" loading="lazy"><div><b>${esc(c.name)}</b><span>${c.vars.map((v, i) => `<button class="btn sm${S.cx && S.cx.id === c.id && S.cx.vi === i ? ' on' : ''}" data-cx="${c.id}" data-cxv="${i}">${esc(v.lab)} — ${rub(v.tot)}</button>`).join('')}</span></div></div>`).join('')}</div></details>
     ${SHOW_EX ? `<details class="pe" id="exBox" style="margin-bottom:16px"${exOpen ? ' open' : ''}><summary>Примеры работ из каталога <small>${EX.length}</small></summary><p class="hint" style="margin:0 12px 8px">Соберётся похожий комплекс из ваших элементов. Колонны, арки, киоты и порталы собираются из 3D-элементов, их цена ориентировочная.</p><div class="presets" style="margin:0 12px">${EX.map(([k, n]) => `<button data-ex="${k}"><img src="parts/${k}.webp" alt="" loading="lazy"><span>${esc(n)}</span></button>`).join('')}</div></details>` : ''}
     <h2>Стела</h2><p class="hint">${SHOW_EX ? FORMS.length : FORMS.filter(f => !isExF(f)).length} моделей из каталога. Цена — стела текущего размера с резьбой.</p>
     ${stelaCard(m)}
     <div class="seg">${[['all', 'Все']].concat(SHOW_EX ? [['ex', 'Как в примерах']] : [], [['gen', 'Без резьбы (новые)'], ['simple', 'Простые'], ['carved', 'С резьбой'], ['fig', 'Фигурные'], ['dbl', 'Двойные'], ['cross', 'Кресты'], ...(SHOW_SCULPT ? [['sculpt', 'Скульптурные']] : []), ['cast', 'Литьё'], ['frez', 'Фрезерные (ЧПУ)']]).map(([kk, n]) => `<button data-ff="${kk}" class="${formFilter === kk ? 'on' : ''}">${n}</button>`).join('')}</div>
-    ${formFilter === 'frez' ? `<div class="fzbar"><label>Номер по каталогу ЧПУ <input id="fzQ" type="search" inputmode="numeric" placeholder="например 136" value="${esc(fzQuery)}"></label><small>${FORMS.filter(FZ).length} моделей (№10–286). Цена в карточке: стела текущего камня + фрезерная работа${P.frezMode === 'opt' ? ' (оптовая)' : ''}.</small></div>` : ''}
-    <div class="forms">${list.map(f => { const t = {...m, form:f}; if (isDbl(f) !== isDbl(m.form)) Object.assign(t, isDbl(f) ? {sw:100, sh:50, st:5} : {sw:50, sh:100, st:5});
-      if (FZ(f)) Object.assign(t, {sw:SH[f].sz[0], sh:SH[f].sz[1]}); const p = stelaPrice(t).p * k + carvePrice(t) + genCut(f) + (FZ(f) ? fzPrice(f) : isDbl(f) ? P.doubleSurcharge : 0);
-      return `<button data-form="${f}" class="${f === m.form ? 'on' : ''}"${GEN[f] ? ` title="${esc(GEN[f].name)}"` : ''}>${GEN[f] ? svgForm(f) : FZ(f) ? `<img data-fz="${f}" src="${fzSrc(f)}" alt="ЧПУ ${SH[f].fz}">` : `<img src="forms/f${f}.webp?v=${ASSET_V}" alt="Модель ${f}" loading="lazy">`}<span>${FZ(f) ? '№' + SH[f].fz : NM(f) ? esc(SH[f].nm) : /^k/.test(f) ? crossName(f) : isExF(f) ? exName(f) : GEN[f] ? f.toUpperCase().replace('GH', 'Г-').replace('G', 'Ф-') : '№' + f}</span><small>${NM(f) ? ((P.nmPrice || {})[f] ? rub(P.nmPrice[f]) : 'цена по запросу') : rub(p)}</small></button>`; }).join('')}</div>`;
+    ${formFilter === 'frez' ? `<div class="fzbar"><label>Номер или название <input id="fzQ" type="search" placeholder="например 136 или розы" value="${esc(fzQuery)}"></label><small>${FORMS.filter(FZ).length} моделей: каталог №10–286 (из них «· 3D» — с настоящей 3D-моделью) и ${FORMS.filter(f => FZ(f) && SH[f].fzn).length} 3D-моделей из папки STL. Цена в карточке: стела текущего камня + фрезерная работа${P.frezMode === 'opt' ? ' (оптовая)' : ''}; у 3D-моделей без номера цена фрезеровки — по запросу.</small></div>` : ''}
+    ${list.length ? '' : `<p class="hint">Ничего не нашлось. Номера в каталоге фрезерных — от 10 до 286; можно искать и по слову: «роза», «крест», «ангел».</p>`}<div class="forms">${list.map(f => { const p = partIf(m, Object.assign({form:f}, formSize(m, f)), 'stela');
+      return `<button data-form="${f}" class="${f === m.form ? 'on' : ''}"${GEN[f] ? ` title="${esc(GEN[f].name)}"` : ''}>${GEN[f] ? svgForm(f) : FZ(f) ? `<img data-fz="${f}" src="${fzSrc(f)}" alt="ЧПУ ${SH[f].fz}">` : `<img src="forms/f${f}.webp?v=${ASSET_V}" alt="Модель ${f}" loading="lazy">`}<span>${FZ(f) ? (SH[f].fzn ? esc(SH[f].fzn) : '№' + SH[f].fz + (SH[f].stl ? ' · 3D' : '')) : NM(f) ? esc(SH[f].nm) : /^k/.test(f) ? crossName(f) : isExF(f) ? exName(f) : GEN[f] ? f.toUpperCase().replace('GH', 'Г-').replace('G', 'Ф-') : '№' + f}</span><small>${NM(f) ? ((P.nmPrice || {})[f] ? rub(P.nmPrice[f]) : 'цена по запросу') : rub(p)}</small></button>`; }).join('')}</div>`;
   } else if (step === 1) {
     const k = partStone(m, 'stB').k, b = baseRaw(m.bl, m.bw, m.bh);
     h = `<h2>Тумба (подставка)</h2><p class="hint">Цены — для текущего размера ${m.bl}×${m.bw}×${m.bh} см. Размер подбирается под стелу автоматически.</p>
-    ${typeTiles(BASE_T, m.baseOn ? m.btype : 'none', 'btype', t => (t[2] ? '≈ ' : '') + rub(b.p * k * (1 + t[2])), 'тумбы')}
+    ${typeTiles(BASE_T, m.baseOn ? m.btype : 'none', 'btype', t => (t[2] ? '≈ ' : '') + rub(partIf(m, {btype:t[0], baseOn:true}, 'base')), 'тумбы')}
     ${m.baseOn ? baseCard(m) : ''}`;
   } else if (step === 2) {
-    const fb = firstFb(), k = partStone(fb || {}).k, r0 = fb ? fbRaw(fb.l, fb.w) : fbRaw(100, 60);
+    const fb = firstFb();
     h = `<h2>Цветник</h2><p class="hint">Ширина подстраивается под тумбу, длина — 100, 120 см или до края участка.</p>
-    ${typeTiles(FB_T, fb ? fb.ftype : 'none', 'ftype', t => (t[2] ? '≈ ' : '') + rub(r0.p * k * (1 + t[2]) + (t[0] === 'posts' ? 4 * P.cubes[1].p * k : 0)), 'цветника')}
+    ${typeTiles(FB_T, fb ? fb.ftype : 'none', 'ftype', t => (t[2] ? '≈ ' : '') + rub(priceIf(fb || FB_NEW, {ftype:t[0]})), 'цветника')}
     ${S.objs.filter(o => o.type === 'flowerbed').map(fbCard).join('')}${fb ? '<button class="btn" data-add3="flowerbed" style="width:100%">Добавить ещё цветник</button>' : ''}`;
   } else if (step === 3) {
-    const sl = S.objs.find(o => o.type === 'slab'), k = partStone(sl || {}).k, r0 = sl ? slabRaw(sl.l, sl.w, sl.t) : slabRaw(84, 44, 5);
+    const sl = S.objs.find(o => o.type === 'slab'), fz0 = firstFb() ? slabFit(firstFb()) : null, s0 = sl || Object.assign({}, SLAB_NEW, fz0 ? {l:fz0.l, w:fz0.w} : {});
     h = `<h2>Надгробие</h2><p class="hint">Надгробная плита: форма и то, как она лежит относительно цветника.</p>
-    <h3>Форма</h3>${typeTiles(SLAB_T, sl ? sl.stype : 'none', 'stype', t => (t[2] ? '≈ ' : '') + rub(r0.p * k * (1 + t[2])), 'надгробия')}
-    <h3>Декоративные плиты из каталога</h3><p class="hint">Лежат в цветнике вровень с балками, размер подгоняется под цветник.</p>${typeTiles(SLAB_DECO, sl ? sl.stype : 'none', 'stype', t => '≈ ' + rub(slabRaw(Math.max(30, (firstFb() || {l:100}).l - 16), Math.max(20, (firstFb() || {w:60}).w - 16), 5).p * k * decoCover(t[0]) * (P.decoK || 1.25)), null)}
+    <h3>Форма</h3>${typeTiles(SLAB_T, sl ? sl.stype : 'none', 'stype', t => (t[2] ? '≈ ' : '') + rub(priceIf(s0, {stype:t[0]})), 'надгробия')}
+    <h3>Декоративные плиты из каталога</h3><p class="hint">Лежат на палках цветника, как на фото каталога. Размер подбирается под цветник, передняя палка открыта.</p>${typeTiles(SLAB_DECO, sl ? sl.stype : 'none', 'stype', t => '≈ ' + rub(priceIf(s0, Object.assign({stype:t[0]}, fz0 && (!sl || sl.auto) ? {l:fz0.l, w:fz0.w} : {}))), null)}
     ${sl && !isDeco(sl.stype) ? `<h3>Как лежит</h3>${typeTiles(SLAB_MODE.map(t => [t[0], t[1], 0, t[2]]), sl.mode, 'smode', null, null)}` : ''}${sl ? slabCard(sl) : ''}`;
   } else if (step === 4) {
     const by = {}; P.stones.forEach(s => (by[s.c] = by[s.c] || []).push(s));
     const parts = [[m, 'stS', 'Стела'], ...(m.baseOn ? [[m, 'stB', 'Подставка']] : []), ...S.objs.filter(o => o.type === 'flowerbed' || o.type === 'slab').map(o => [o, 'stone', TYPE_NAMES[o.type]])];
-    h = `<h2>Камень</h2><p class="hint">Основной камень — для всего комплекса. Ниже можно выбрать другой камень для отдельной части.</p>` + Object.entries(by).map(([c, a]) => `<h3>${esc(c)}</h3><div class="stones">${a.map(s => `<button data-stone="${s.id}" class="${s.id === S.stone ? 'on' : ''}"><span class="sw" style="background-image:url(${granUrl(s.id)});background-size:180%"></span><span><b>${esc(s.n)}</b><small>${s.k === 1 ? 'базовая цена' : '+' + Math.round((s.k - 1) * 100) + '%'}${s.est ? ' · цена уточняется' : ''}</small></span></button>`).join('')}</div>`).join('')
+    h = `<h2>Камень</h2><p class="hint">Основной камень — для всего комплекса. Ниже можно выбрать другой камень для отдельной части.</p>` + Object.entries(by).map(([c, a]) => `<h3>${esc(c)}</h3><div class="stones">${a.map(s => `<button data-stone="${s.id}" class="${s.id === S.stone ? 'on' : ''}"><span class="sw" style="background-image:url(${granUrl(s.id)});background-size:180%"></span><span><b>${esc(s.n)}</b><small>${s.cv ? 'цветной — цены как лезник' : s.k === 1 ? 'базовая цена' : '+' + Math.round((s.k - 1) * 100) + '%'}${s.est && !s.cv ? ' · цена уточняется' : ''}</small></span></button>`).join('')}</div>`).join('')
       + `<h3>Камень по частям</h3>${parts.map(([o, f, n]) => stoneSel(o, f, n)).join('')}${S.fence.on ? stoneSel(S.fence, 'stone', 'Ограда') : ''}`;
   } else if (step === 5) {
     h = `<h2>Участок</h2><p class="hint" style="margin-top:-4px">Размер можно ввести, выбрать ниже или потянуть мышью за край участка на сцене.</p><div class="seg" style="margin-bottom:8px;flex-wrap:wrap">${[[180, 220], [200, 250], [220, 250], [250, 250], [280, 230], [300, 300]].map(([w, d]) => `<button data-plot="${w}x${d}" class="${S.plot.w === w && S.plot.d === d ? 'on' : ''}">${w}×${d}</button>`).join('')}</div><div class="row2"><label class="f">Ширина участка, см<input type="number" data-g="pw" value="${S.plot.w}" min="80" max="600"></label><label class="f">Длина участка, см<input type="number" data-g="pd" value="${S.plot.d}" min="80" max="800"></label></div>
@@ -1951,8 +2296,10 @@ function renderPane() {
     h = `<h2>Декор и благоустройство</h2><p class="hint">Добавьте элемент — он появится на участке, дальше перетащите его куда нужно.</p>
     <div class="adds">${[['vase', 'Ваза', P.vases[0].p], ['lamp', 'Лампадка', P.lamps[0].p], ['cube', 'Кубик', P.cubes[0].p], ['book', 'Рояль (книга)', P.books[0].p], ['table', 'Стол', P.tables[0].p[0]], ['bench', 'Лавка', P.benches[0].p[0]], ['bench:metal', 'Лавка кованая', P.metalBench[0].p]].concat(SHOW_THUJA ? [['thuja', 'Туя', 0]] : []).map(([t, n, p]) => `<button data-add3="${t}">${n}<small>${p ? 'от ' + rub(p) : 'растение, вне сметы'}</small></button>`).join('')}</div>
     <h3>Архитектура</h3><p class="hint" style="margin-top:-4px">Колонны, порталы, арки и киоты встают вокруг памятника и подстраиваются под его размер.</p>
-    <div class="adds">${ARCH_K.map(([k, n]) => `<button data-add3="arch:${k}">${n.replace(' (рама)', '')}<small>${k === 'balustrade' ? rub(P.archP.balM) + ' за м' : k === 'pillar' || k === 'cross' ? 'другой камень, ≈' : 'цена по проекту, ≈'}</small></button>`).join('')}</div>
+    <div class="adds">${ARCH_K.map(([k, n]) => `<button data-add3="arch:${k}">${n.replace(' (рама)', '')}<small>${k === 'balustrade' ? rub(P.archP.balM) + ' за м' : k === 'post' ? 'от ' + rub(Math.min(...(P.pylons || [[0, 0, 0, 0]]).map(e => e[3]))) : k === 'pillar' || k === 'cross' ? 'другой камень, ≈' : 'цена по проекту, ≈'}</small></button>`).join('')}</div>
     <h3>На участке</h3><div class="list">${items.map(o => `<div class="li${o.id === sel ? ' on' : ''}" data-pick="${o.id}"><span>${esc(objItems(o)[0] ? objItems(o)[0].n : TYPE_NAMES[o.type])}</span><em>${objItems(o).length ? priceTxt(objItems(o)) : '—'}</em></div>`).join('') || '<p class="hint">Пока ничего</p>'}</div>`;
+  } else if (step === MOD_STEP) {
+    h = modsPane();
   } else {
     const gs = priceItems(), tot = totalOf(gs), anyEst = gs.some(g => g[1].some(i => i.est));
     const pin = i => i.disc ? `<b>${rub(i.p)}</b>` : `<span class="pe2">${i.est ? '≈' : ''}<input type="number" step="100" min="0" inputmode="numeric" ${i.xid != null ? `data-xp="${i.xid}"` : `data-ovr="${esc(i.n)}"`} value="${Math.round(i.p)}" aria-label="Цена: ${esc(i.n)}"> ₽</span>${i.ovr ? `<button class="lnk" data-ovrx="${esc(i.n)}" title="Вернуть цену по прайсу">↺ ${rub(i.base)}</button>` : ''}${i.xid != null ? `<button class="lnk" data-xdel="${i.xid}" title="Удалить строку">✕</button>` : ''}`;
@@ -1976,13 +2323,13 @@ function decalFields(d) {
     <div class="row2"><label class="f">Шрифт<select data-d="${d.id}" data-df="font">${optSel(FONTS.map(f => [f[0], f[1]]), d.font)}</select></label><label class="f">Кегль, см<input type="number" step="0.1" min="0.8" max="25" data-d="${d.id}" data-df="fs" value="${d.fs}"></label></div>
     <label class="f">Цвет букв<select data-d="${d.id}" data-df="color">${optSel(TXT_C, d.color || 'auto')}</select></label>
     <label class="f">Тип<select data-d="${d.id}" data-df="role">${optSel([['metrika', 'Метрика (ФИО, даты)'], ['text', 'Текст / эпитафия (за букву)']], d.role)}</select></label>
-    ${d.role === 'metrika' ? `<label class="chk"><input type="checkbox" data-d="${d.id}" data-df="cut"${d.cut ? ' checked' : ''}>Рубленые (объёмные) буквы — ${rub(P.engr.cutLetter)} за букву</label>` : ''}`;
+    <label class="chk"><input type="checkbox" data-d="${d.id}" data-df="cut"${d.cut ? ' checked' : ''}>Резные буквы (рубленые, V-образный рез) — ${rub(P.engr.cutLetter)} за букву${d.cut ? ` · здесь ${letters(d.text)} шт. = ${rub(letters(d.text) * P.engr.cutLetter)}` : ''}</label>`;
   } else if (d.kind === 'portrait') {
     h += `<button class="btn" data-photo="${d.id}" style="width:100%;margin-bottom:10px">${d.src ? 'Заменить фото' : 'Загрузить фото'}</button>
     <div class="row2"><label class="f">Вид<select data-d="${d.id}" data-df="pt">${optSel(Object.entries(PT_NAMES).map(([k, n]) => [k, `${n.replace(' (гравировка)', '')} — ${rub(P.engr[k])}`]), d.pt)}</select></label><label class="f">Форма<select data-d="${d.id}" data-df="shape">${optSel([['oval', 'Овал'], ['rect', 'Прямоугольник']], d.shape)}</select></label></div>
     <div class="row2"><label class="f">Ширина, см<input type="number" step="0.5" data-d="${d.id}" data-df="w" value="${d.w}"></label><label class="f">Высота, см<input type="number" step="0.5" data-d="${d.id}" data-df="h" value="${d.h}"></label></div>`;
   } else {
-    h += `<p class="hint">${CAT_NAMES[d.cat]} №${d.n} · ${rub(gfxPrice(d))}${d.cat === 'g' ? ' (больше 20 см — большая)' : ''}</p><label class="f">Ширина, см<input type="number" step="0.5" data-d="${d.id}" data-df="w" value="${d.w}"></label>`;
+    h += `<p class="hint">${CAT_NAMES[d.cat]} ${gfxNo(d)} · ${rub(gfxPrice(d))}${d.cat === 'g' ? ' (больше 20 см — большая)' : ''}</p><label class="f">Ширина, см<input type="number" step="0.5" data-d="${d.id}" data-df="w" value="${d.w}"></label><label class="chk"><input type="checkbox" data-d="${d.id}" data-df="flip"${d.flip ? ' checked' : ''}>Отразить зеркально</label>`;
   }
   h += `<div class="row2"><label class="f">Поворот, °<input type="number" data-d="${d.id}" data-df="rot" value="${d.rot || 0}"></label><label class="f">&nbsp;<button class="btn" data-dcenter="${d.id}">По центру</button></label></div>
   <div class="row2"><button class="btn" data-ddup="${d.id}">Копировать</button><button class="btn" data-ddel="${d.id}">Удалить</button></div>`;
@@ -1993,7 +2340,7 @@ function renderProps() {
   if (!o || fOpen) { el.hidden = true; if ([1, 2, 3, 7].includes(step)) renderPane(); return; }
   const items = objItems(o), p = sumOf(items);
   el.hidden = false;
-  el.innerHTML = `${false ? '' : `<h4>${o.type === 'arch' ? archName(o) : TYPE_NAMES[o.type]}${o.type === 'monument' ? ' №' + esc(o.form) : ''}<em>${items.some(i => i.est) ? '≈ ' : ''}${rub(p)}</em></h4>`}
+  el.innerHTML = `${false ? '' : `<h4>${o.type === 'arch' ? archName(o) : TYPE_NAMES[o.type]}${o.type === 'monument' ? ' ' + esc(formTxt(o.form)) : ''}<em>${items.some(i => i.est) ? '≈ ' : ''}${rub(p)}</em></h4>`}
   ${outside(o) ? '<div class="warn">Элемент выходит за границы участка</div>' : ''}${hits(o) ? '<div class="warn">Элемент пересекается с другим — сдвиньте его</div>' : ''}
   ${['monument', 'flowerbed', 'slab'].includes(o.type) ? `<p class="hint" style="margin:4px 0 8px">${esc(items.map(i => i.n).join(' · '))}</p><div class="acts"><button class="btn sm pri" data-gostep="${o.type === 'monument' ? 0 : o.type === 'flowerbed' ? 2 : 3}">Настроить</button>${o.type === 'monument' ? '<button class="btn sm" data-gostep="1">Тумба</button><button class="btn sm" data-facade>Фасад</button>' : ''}</div>` : objFields(o)}${posFields(o)}<label class="f" style="margin-top:8px">Примечание к элементу<textarea data-o="${o.id}" data-f="note" rows="2" style="min-height:44px" placeholder="Попадёт в отчёт">${esc(o.note || '')}</textarea></label>
   <div class="acts">${o.attach ? '' : `<button class="btn sm" data-rot="${o.id}">Повернуть на 90°</button>`}${['monument', 'flowerbed', 'slab'].includes(o.type) ? '' : `<button class="btn sm" data-dup="${o.id}">Копия</button><button class="btn sm" data-del="${o.id}">Удалить</button>`}<button class="btn sm" data-desel>Скрыть</button></div>`;
@@ -2015,7 +2362,7 @@ function applyField(o, f, el) {
   else if (o.type === 'arch' && ['ah', 'aw', 'ac', 'alen'].includes(f)) { const n = num(v, 0); if (f === 'ah') { o.h = Math.round(clamp(n, 30, 400)); o.auto = false; } else if (f === 'aw') { o.w = Math.round(clamp(n, isSide(o) ? 8 : 30, 400)); o.auto = false; } else if (f === 'ac') o.c = Math.round(clamp(n, 8, 60)); else o.len = Math.round(clamp(n, 40, 600)); }
   else if (o.type === 'arch' && f === 'kind') setArchKind(o, v);
   else if (f === 'basePreset') { if (!v) return; const [l, w, h] = split(v); Object.assign(o, {bl:l, bw:w, bh:h, autoBase:false}); }
-  else if (f === 'fbPreset') { if (!v) return; delete o.sk; const sd = FB_STD.find(s => FB_ALIAS[`${s[0]}x${s[1]}`] === v); if (sd) { Object.assign(o, {auto:true, lenMode:String(sd[0])}); return; } const [a, b] = split(v); Object.assign(o, {l:a, w:b, auto:false, lenMode:'custom'}); }
+  else if (f === 'fbPreset') { if (!v) return; delete o.sk; const sd = FB_STD.find(s => FB_ALIAS[`${s[0]}x${s[1]}`] === v); if (sd) { Object.assign(o, {auto:true, lenMode:String(sd[0])}); return; } const [a, b] = split(v); Object.assign(o, {l:a + FB_PL, w:b, auto:false, lenMode:'custom'}); }
   else if (f === 'slabPreset') { if (!v) return; const [a, b, t] = split(v); Object.assign(o, {l:a, w:b, t, auto:false}); }
   else if (f === 'posL') { const e = ext(o); o.x = num(v, 0) - S.plot.w / 2 + e.hx; }
   else if (f === 'posB') { const e = ext(o); o.z = num(v, 0) - S.plot.d / 2 + e.hz; }
@@ -2024,7 +2371,7 @@ function applyField(o, f, el) {
   else if (['l', 'w', 't'].includes(f)) { o[f] = Math.round(clamp(num(v, o[f]), f === 't' ? 3 : 20, 400)); if (o.type === 'flowerbed') { delete o.sk; if (f === 'w') o.auto = false; else o.lenMode = 'custom'; } else if (o.type === 'slab') o.auto = false; }
   else if (f === 'lenMode') { o.lenMode = v; o.auto = true; delete o.sk; }
   else if (f.startsWith('sk.') && o.type === 'flowerbed') { const [, i, k] = f.split('.'), sk = fbSticks(o).map(s => ({...s})), n = Math.round(clamp(num(v, sk[+i][k]), 3, 300)); sk[+i][k] = n;
-    o.sk = sk; const gap = Math.max(sk[2].l, sk[3] ? sk[3].l : 0); o.l = Math.max(sk[0].l, sk[1].l); o.w = gap + sk[0].t + sk[1].t; o.auto = false; o.lenMode = 'custom'; }
+    o.sk = sk; const gap = Math.max(sk[2].l, sk[3] ? sk[3].l : 0); o.l = Math.max(sk[0].l, sk[1].l) + sk[2].t; o.w = gap + sk[0].t + sk[1].t; o.auto = false; o.lenMode = 'custom'; }
   else if (f === 'v') o.v = +v;
   else if (f === 'fh') { o.fh = +v; if (o.sk) o.sk.forEach(s => { s.h = +v; }); }
   else if (f === 'h') o.h = +v;
@@ -2045,17 +2392,11 @@ function applyGlobal(f, el) {
 function applyDecal(d, f, el) {
   const v = el.type === 'checkbox' ? el.checked : el.value;
   if (['fs', 'w', 'h', 'rot'].includes(f)) { const n = num(v, d[f]); if (f === 'w' && d.kind === 'portrait') d.h = +(d.h * n / d.w).toFixed(1); d[f] = f === 'rot' ? Math.round(n) : clamp(n, 0.8, 300); }
-  else d[f] = v;
+  else { d[f] = v; if (d.kind === 'text' && (f === 'text' || f === 'font')) fitText(d, mon()); }
 }
 document.addEventListener('input', e => { if (e.target && e.target.id === 'fzQ') { fzQuery = e.target.value; renderPane(); const q = $('#fzQ'); if (q) { q.focus(); try { q.setSelectionRange(q.value.length, q.value.length); } catch (er) {} } } });
 function setForm(f) {
-  const m = mon(), was = isDbl(m.form), wasK = /^k/.test(m.form); m.form = String(f);
-  if (NM(f)) { const z = SH[f].sz; Object.assign(m, {sw:z[0], sh:z[1], st:z[2]}); if (!m.decals) {} }
-  else if (FZ(f)) { const z = SH[f].sz; Object.assign(m, {sw:z[0], sh:z[1], st:SH[f].cnc ? Math.round(SH[f].cnc.mm[2] / 10) : m.st || 5}); }
-  else if (f === 'k0') Object.assign(m, {sw:70, sh:100, st:12});
-  else if (isExF(f) && !isDbl(f)) Object.assign(m, {sh:110, sw:Math.round(Math.min(80, Math.max(45, 110 * SH[f].ar)) / 5) * 5, st:8});
-  else if (/^k/.test(f) && !wasK) Object.assign(m, {sw:60, sh:120, st:8}); else if (!/^k/.test(f) && wasK && !isDbl(f)) Object.assign(m, {sw:50, sh:100, st:5});
-  if (isDbl(f) !== was && !NM(f) && !FZ(f)) Object.assign(m, isDbl(f) ? {sw:100, sh:50, st:5} : {sw:50, sh:100, st:5});
+  const m = mon(), z = formSize(m, String(f)); m.form = String(f); Object.assign(m, z);
   if (!SH[f].gen) getImg(`forms/f${f}.webp`); commit();
 }
 function autoAll() {
@@ -2072,6 +2413,7 @@ function setArchKind(o, k) {
 function placeArch(o, m, side = -1) {
   const f = monFoot(m), D = S.plot.d / 2;
   if (o.kind === 'column') { placeFront(o, m, 0, side * (f.w / 2 + (o.c + 8) / 2 + 4)); o.rot = 0; }
+  else if (o.kind === 'post') { placeFront(o, m, 0, side * (f.w / 2 + postSz(o)[1] / 2 + 6)); o.rot = 0; }
   else if (o.kind === 'balustrade') { o.x = 0; o.z = D - (o.c + 8) / 2 - 3; o.rot = 0; }
 }
 function addObj(type, extra = {}) {
@@ -2081,7 +2423,7 @@ function addObj(type, extra = {}) {
   else if (type === 'slab') Object.assign(o, {stype:'flat', w:44, l:84, t:5, auto:true, mode:'inner', attach:true});
   else if (['vase', 'lamp', 'cube', 'book'].includes(type)) { const side = n % 2 ? 1 : -1; o.x = side * (monFoot(m).w / 2 + 14); o.z = m.z; if (type === 'book') { o.x = 0; o.z = m.z + monFoot(m).d / 2 + 30; } }
   else if (type === 'table') { o.x = W - 45 - n * 10; o.z = D - 35; }
-  else if (type === 'bench') { Object.assign(o, extra); const side = n % 2 ? 1 : -1, fb = firstFb(); o.rot = side < 0 ? 270 : 90; o.x = side * (W - ext(o).hx - 3); o.z = fb ? fb.z : m.z + 60; }
+  else if (type === 'bench') { Object.assign(o, extra); const side = n % 2 ? 1 : -1, fb = firstFb(); o.rot = side < 0 ? 270 : 90; { const fr = W - (fb ? ext(fb).hx : monFoot(m).w / 2) - 2 * ext(o).hx; o.x = side * (W - ext(o).hx - clamp(fr / 2, 0.5, 3)); } o.z = fb ? fb.z : m.z + 60; }
   else if (type === 'arch') { Object.assign(o, ARCH_DEF[extra.kind || 'column'](), {kind:extra.kind || 'column'}); placeArch(o, m, n % 2 ? 1 : -1); }
   else if (type === 'thuja') { o.h = 160; o.x = (n % 2 ? 1 : -1) * (monFoot(m).w / 2 + 40); o.z = m.z; }
   if (!o.attach) { o.x = clamp(o.x, -W + ext(o).hx, W - ext(o).hx); o.z = clamp(o.z, -D + ext(o).hz, D - ext(o).hz); }
@@ -2099,7 +2441,7 @@ function budBuild(c, o) { // composition for one candidate, built into the curre
   const m = mon();
   S.objs = S.objs.filter(x => x.type === 'monument' || x.type === 'thuja');
   if (!o.keepSite) { S.fence.on = false; if (S.surface === 'tiles') S.surface = 'paving'; S.podium = 0; }
-  Object.assign(m, {form:c.form, sw:c.size[0], sh:c.size[1], st:c.size[2], autoBase:true, baseOn:true, cut:'', shelf:null, split:false, minBl:0, rot:0});
+  Object.assign(m, {form:c.form, sw:c.size[0], sh:c.size[1], st:c.size[2], autoBase:true, baseOn:true, cut:'', shelf:null, split:false, minBl:0, rot:0}, NO_CX);
   S.stone = c.stone;
   const fb = () => S.objs.push({id:uid++, type:'flowerbed', ftype:'classic', fh:10, x:0, z:0, rot:0, w:60, l:97, auto:true, lenMode:'97', attach:true, fill:c.slab === 'cover' ? 'soil' : 'grass', pol:false, stone:null});
   fb(); if (isDbl(c.form)) fb();
@@ -2144,15 +2486,15 @@ function budPick(all, B) {
   if (!ok.length) { const min = all.reduce((a, c) => c.t < a.t ? c : a); return {none:true, min}; }
   const best = (arr, key) => arr.reduce((a, c) => key(c) > key(a) ? c : a);
   const big = best(ok, c => area(c) * 1e7 + c.t);                                  // самая большая стела
-  const maxA = Math.max(...ok.map(area)), U = c => 0.55 * Math.sqrt(area(c) / maxA) + 0.45 * ((c.slab === 'cover' ? 1 : c.slab ? 0.6 : 0) * 0.5 + c.vases / 2 * 0.35 + c.lamp * 0.15);
-  const bal = best(ok, c => U(c) * 1e6 + c.t / 1e3); // разумная стела + плита, вазы, лампадка
-  const minH = (dbl => dbl ? 50 : 80)(isDbl(ok[0].form)), eco = (ok.filter(c => c.size[1] >= minH && c.vases >= 1).length ? ok.filter(c => c.size[1] >= minH && c.vases >= 1) : ok).reduce((a, c) => c.t < a.t ? c : a);
+  const maxA = Math.max(...ok.map(area)), U = c => 0.68 * Math.sqrt(area(c) / maxA) + 0.32 * ((c.slab === 'cover' ? 1 : c.slab ? 0.6 : 0) * 0.5 + c.vases / 2 * 0.35 + c.lamp * 0.15);
+  const minH = (dbl => dbl ? 50 : 80)(isDbl(ok[0].form)), norm = ok.filter(c => c.size[1] >= minH), bal = best(norm.length ? norm : ok, c => U(c) * 1e6 + c.t / 1e3); // разумная стела + плита, вазы, лампадка
+  const eco = (ok.filter(c => c.size[1] >= minH && c.vases >= 1).length ? ok.filter(c => c.size[1] >= minH && c.vases >= 1) : ok).reduce((a, c) => c.t < a.t ? c : a);
   const res = []; for (const [k, c] of [['Сбалансированный', bal], ['Больше памятник', big], ['Экономный', eco]]) if (!res.some(r => r[1] === c)) res.push([k, c]);
   return {res};
 }
 function budDesc(c) {
   const sl = {'':'без плиты', inner:'плита на цветнике (ступенькой)', cover:'плита на цветнике (ступенькой)'}[c.slab];
-  return [`Стела ${fTitle(c.form)}, ${c.size[0]}×${c.size[1]}×${c.size[2]} см`, `Камень: ${stoneName(c.stone)}`, `Тумба и ${isDbl(c.form) ? 'два цветника' : 'цветник'} по размеру`, sl[0].toUpperCase() + sl.slice(1), c.vases ? `Ваз на постаменте: ${c.vases}` : 'Без ваз', c.lamp ? 'Лампадка' : ''].filter(Boolean);
+  return [`Стела ${fTitle(c.form)}, ${isDbl(c.form) ? c.size[0] + '×' + c.size[1] : c.size[1] + '×' + c.size[0]}×${c.size[2]} см`, `Камень: ${stoneName(c.stone)}`, `Тумба и ${isDbl(c.form) ? 'два цветника' : 'цветник'} по размеру`, sl[0].toUpperCase() + sl.slice(1), c.vases ? `Ваз на постаменте: ${c.vases}` : 'Без ваз', c.lamp ? 'Лампадка' : ''].filter(Boolean);
 }
 let budRes = null;
 function openBudget() {
@@ -2217,7 +2559,12 @@ function bindPane() {
     if (ds.fadd !== undefined) { $('#fileIn').click(); return; }
     if (ds.fdel) { delFile(ds.fdel); return; }
     if (ds.report !== undefined) { openReport(); return; }
-    if (ds.form) setForm(ds.form);
+    if (ds.mform) { modCur = +ds.mi; S.cx = null; sel = null; setForm(ds.mform); setView('front'); return; }
+    if (ds.mfl) { modF = ds.mfl; renderPane(); $('#pane').scrollTop = 0; return; }
+    if (ds.mok !== undefined) { modMark(+ds.mok, 'ok'); return; }
+    if (ds.mno !== undefined) { modMark(+ds.mno, 'no'); return; }
+    if (ds.mcopy !== undefined) { modCopy(); return; }
+    if (ds.form) { S.cx = null; setForm(ds.form); }
     else if (ds.ff) { formFilter = ds.ff; if (ds.ff !== 'frez') fzQuery = ''; renderPane(); }
     else if (ds.stone) { S.stone = ds.stone; commit(); }
     else if (ds.surf) { S.surface = ds.surf; commit(); }
@@ -2225,6 +2572,8 @@ function bindPane() {
     else if (ds.podium !== undefined) { S.podium = +ds.podium; commit(); }
     else if (ds.fence) { S.fence.type = ds.fence; commit(); }
     else if (ds.ex) { const e = EX.find(x => x[0] === ds.ex); if (e) applyConfig(e[2]); }
+    else if (ds.cx) applyComplex(ds.cx, +(ds.cxv || 0));
+    else if (ds.cxdec !== undefined) { const m = mon(); S.decals = isDbl(m.form) ? doubleDecals(m) : defaultDecals(m); S.dl = {w:m.sw, h:m.sh, dbl:isDbl(m.form), form:m.form}; commit(); }
     else if (ds.preset) applyPreset(ds.preset);
     else if (ds.btype) { const m = mon(); if (ds.btype === 'none') m.baseOn = false; else { m.baseOn = true; m.btype = ds.btype; } commit(); }
     else if (ds.ftype) { if (ds.ftype === 'none') { S.objs = S.objs.filter(o => o.type !== 'flowerbed'); sel = null; commit(); } else if (firstFb()) { firstFb().ftype = ds.ftype; commit(); } else addObj('flowerbed', {ftype:ds.ftype}); }
@@ -2241,7 +2590,7 @@ function bindPane() {
     else if (ds.gostep !== undefined) { step = +ds.gostep; renderPane(); $('#pane').scrollTop = 0; if (fOpen) closeFacade(); }
     else if (ds.rot) { const o = obj(ds.rot); o.rot = (o.rot + 90) % 360; commit(); }
     else if (ds.dup) { const o = obj(ds.dup); const c = {...o, id:uid++, x:o.x + 15, z:o.z + 15}; S.objs.push(c); sel = c.id; commit(); }
-    else if (ds.skreset) { const o = S.objs.find(q => q.id === +ds.skreset); if (o) { delete o.sk; const lm = normLen(String(o.l)); if (fbStd(lm)) { o.auto = true; o.lenMode = lm; } } commit(); }
+    else if (ds.skreset) { const o = S.objs.find(q => q.id === +ds.skreset); if (o) { delete o.sk; const lm = normLen(String(o.l - FB_PL)); if (fbStd(lm)) { o.auto = true; o.lenMode = lm; } } commit(); }
     else if (ds.del) { S.objs = S.objs.filter(o => o.id !== +ds.del); sel = null; commit(); }
     else if ('desel' in ds) { sel = null; renderProps(); updateSelLine(); }
     else if (ds.ddel) { setDL(DL().filter(d => d.id !== +ds.ddel)); dSel = null; commit(); }
@@ -2250,10 +2599,10 @@ function bindPane() {
     else if (ds.photo) { photoFor = +ds.photo; $('#photoIn').click(); }
   };
   pane.addEventListener('click', onClick); props.addEventListener('click', onClick);
-  pane.addEventListener('toggle', e => { if (e.target.id === 'exBox') exOpen = e.target.open; }, true);
+  pane.addEventListener('toggle', e => { if (e.target.id === 'exBox') exOpen = e.target.open; if (e.target.id === 'cxBox') cxOpen = e.target.open; }, true);
   $('#tabs').onclick = e => { const b = e.target.closest('button'); if (b) { step = +b.dataset.s; renderPane(); $('#pane').scrollTop = 0; } };
   $('#prev').onclick = () => { if (step > 0) { step--; renderPane(); $('#pane').scrollTop = 0; } };
-  $('#next').onclick = () => { if (step < STEPS.length - 1) { step++; renderPane(); $('#pane').scrollTop = 0; if (step === FACADE_STEP) openFacade(); else if (fOpen) closeFacade(); } else openReq(); };
+  $('#next').onclick = () => { if (step < SMETA_STEP) { step++; renderPane(); $('#pane').scrollTop = 0; if (step === FACADE_STEP) openFacade(); else if (fOpen) closeFacade(); } else openReq(); };
   $$('#facade [data-add]').forEach(b => b.onclick = () => addDecal(b.dataset.add));
   $('#fside').onclick = e => { const b = e.target.closest('[data-side]'); if (b) setSide(b.dataset.side); };
   $('#fClose').onclick = closeFacade;
@@ -2276,7 +2625,7 @@ let FILES = [], fdb = null, fileWarn = '';
 const MAX_FILE = 25 * 1024 * 1024;
 function idb() { return fdb || (fdb = new Promise((ok, no) => { try { const r = indexedDB.open('pamyatnik-files', 1); r.onupgradeneeded = () => r.result.createObjectStore('f', {keyPath:'id'}); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); } catch (e) { no(e); } })); }
 async function idbDo(mode, fn) { try { const db = await idb(); return await new Promise((ok, no) => { const tx = db.transaction('f', mode), st = tx.objectStore('f'), r = fn(st); tx.oncomplete = () => ok(r && r.result); tx.onerror = () => no(tx.error); }); } catch (e) { return null; } }
-async function loadFiles() { const all = await idbDo('readonly', st => st.getAll()); FILES = (all || []).sort((a, b) => a.at - b.at).map(f => Object.assign(f, {url:URL.createObjectURL(f.blob)})); if (step === STEPS.length - 1) renderPane(); }
+async function loadFiles() { const all = await idbDo('readonly', st => st.getAll()); FILES = (all || []).sort((a, b) => a.at - b.at).map(f => Object.assign(f, {url:URL.createObjectURL(f.blob)})); if (step === SMETA_STEP) renderPane(); }
 async function addFiles(list) {
   const skip = [];
   for (const f of list) {
@@ -2305,32 +2654,39 @@ function syncClientInputs() { for (const [k, id] of [['name', '#rName'], ['phone
 function saveClient() { cur = snapshot(); save(); }
 
 /* ---------------- report ---------------- */
-function shot(v, w = 1400, hh = 900) {
+function shot(v, w = 1400, hh = 900, only) {
+  noShift();
   const was = sel, cp = cam.position.clone(), ct = ctl.target.clone(), sz = R.getSize(new THREE.Vector2()), pr = R.getPixelRatio(), asp = cam.aspect;
   sel = null; updateSelLine(); tween = null;
   R.setPixelRatio(1); R.setSize(w, hh, false); cam.aspect = w / hh; cam.updateProjectionMatrix();
-  setView(v, true); cam.lookAt(ctl.target); R.render(scene, cam);
+  const off = []; if (only) { objRoot.children.forEach(g => { const o = obj(g.userData.oid); if (g.visible && o && ['bench', 'table', 'thuja'].includes(o.type)) { g.visible = false; off.push(g); } }); plotRoot.children.forEach(g => { if (g.userData.fence && g.visible) { g.visible = false; off.push(g); } }); }
+  setView(v, true); cam.lookAt(ctl.target); R.render(scene, cam); off.forEach(g => { g.visible = true; });
   const url = R.domElement.toDataURL('image/jpeg', 0.9);
   R.setPixelRatio(pr); R.setSize(sz.x, sz.y, false); cam.aspect = asp; cam.updateProjectionMatrix();
   cam.position.copy(cp); ctl.target.copy(ct); cam.lookAt(ct); sel = was; updateSelLine(); R.render(scene, cam);
   return url;
 }
-function faceShot() { try { const m = mon(), w = 520, c = document.createElement('canvas'); c.width = w; c.height = Math.round(w * FC.height / FC.width); c.getContext('2d').drawImage(FC, 0, 0, c.width, c.height); return c.toDataURL('image/jpeg', 0.9); } catch (e) { return ''; } }
+function faceShot() { try { const m = mon(), w = 520, c = document.createElement('canvas'); c.width = w; c.height = Math.round(w * FC.height / FC.width); const x = c.getContext('2d'), W = c.width, H = c.height; x.fillStyle = '#fff'; x.fillRect(0, 0, W, H);
+  const sh = SH[m.form] || {}, P0 = sh.parts || (sh.pts ? [sh.pts] : []); if (P0.length) { x.beginPath(); for (const p of P0) { p.forEach(([a, b], i) => i ? x.lineTo(a * W, H - b * H) : x.moveTo(a * W, H - b * H)); x.closePath(); } x.clip(); }
+  x.drawImage(FC, 0, 0, W, H); return c.toDataURL('image/jpeg', 0.92); } catch (e) { return ''; } }
 const toDataURL = blob => new Promise(ok => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => ok(''); r.readAsDataURL(blob); });
 async function imgURL(src, max = 420) { try { const im = await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; }); const k = Math.min(1, max / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); return c.toDataURL(/\.(png|webp)$/.test(src) ? 'image/png' : 'image/jpeg', 0.88); } catch (e) { return ''; } }
+const uniqN = a => [...new Set(a)].map(t => { const n = a.filter(x => x === t).length; return n > 1 ? `${n} шт. — ${t}` : t; }).join('; ');
 function objLabel(o) { return o.type === 'monument' ? (NM(o.form) ? nmTitle(o.form) : FZ(o.form) ? 'Фрезерная стела ' + fzName(o.form) : `Стела №${o.form}`) : o.type === 'arch' ? archName(o) : (objItems(o)[0] ? objItems(o)[0].n : TYPE_NAMES[o.type]); }
 async function buildReport() {
   const m = mon(), c = cl(), gs = priceItems(), tot = totalOf(gs), anyEst = gs.some(g => g[1].some(i => i.est)), now = new Date();
-  const fmt = now.toLocaleDateString('ru-RU', {day:'2-digit', month:'long', year:'numeric'}), num = now.toISOString().slice(2, 10).replace(/-/g, '') + '-' + String(now.getHours()).padStart(2, '0') + String(now.getMinutes()).padStart(2, '0');
-  const s34 = shot('p34'), sF = shot('front', 900, 900), sT = shot('top', 900, 900), face = faceShot();
+  const fmt = now.toLocaleDateString('ru-RU', {day:'2-digit', month:'long', year:'numeric'}), num = [now.getFullYear() % 100, now.getMonth() + 1, now.getDate()].map(x => String(x).padStart(2, '0')).join('') + '-' + String(now.getHours()).padStart(2, '0') + String(now.getMinutes()).padStart(2, '0');
+  const vOn = $('#views button.on'), s34 = shot('cx', 1080, 840, true), sF = shot('p34', 840, 840), sT = shot('top', 840, 840), face = faceShot(); $$('#views button').forEach(b => b.classList.toggle('on', b === vOn));
   const st = id => stoneOf(id), sn = k => (SURF.find(x => x[0] === k) || [k, k || ''])[1];
   const f = monFoot(m), fb = firstFb(), sl = S.objs.find(o => o.type === 'slab');
   const kv = [
-    ['Стела', `${isCross(m.form) ? crossName(m.form) : 'модель №' + m.form}, ${m.sh}×${m.sw}×${m.st} см${m.polS ? ', полировка фасок' : ''}`],
+    ...(cxCur() ? [['Комплекс', `${cxCur().C.name}, ${cxCur().V.lab}`]] : []),
+    ['Стела', `${(SH[m.form] || {}).cxo ? (SH[m.form].parts && SH[m.form].parts.length > 1 ? 'две стелы по форме комплекса, вместе' : 'по форме комплекса') : isCross(m.form) ? crossName(m.form) : FZ(m.form) ? 'фрезерная ' + fzName(m.form).replace(/^ЧПУ\s*/, '') : (/^\d/.test(m.form) ? 'модель ' : '') + fTitle(m.form)}, ${m.sh}×${m.sw}×${m.st} см${m.polS ? ', полировка фасок' : ''}`],
     ['Камень стелы', `${st(m.stS || S.stone).n} (${st(m.stS || S.stone).c})`],
     ['Тумба', m.baseOn ? `${tOf(BASE_T, m.btype)[1]}, ${m.bl}×${m.bw}×${m.bh} см, ${st(m.stB || S.stone).n.toLowerCase()}` : 'без тумбы'],
-    ['Цветник', fb ? S.objs.filter(o => o.type === 'flowerbed').map(o => `${tOf(FB_T, o.ftype)[1].toLowerCase()} ${o.l}×${o.w} см, ${sn(o.fill).toLowerCase()}`).join('; ') : 'нет'],
-    ['Надгробие', sl ? `${isDeco(sl.stype) ? DECO[sl.stype] : tOf(SLAB_T, sl.stype)[1]}, ${sl.l}×${sl.w}×${sl.t} см` : 'нет'],
+    ['Цветник', fb ? uniqN(S.objs.filter(o => o.type === 'flowerbed').map(o => `${tOf(FB_T, o.ftype)[1].toLowerCase()} ${fbDim(o)}, ${st(o.stone || S.stone).n.toLowerCase()}, ${sn(o.fill).toLowerCase()}`)) : 'нет'],
+    ['Надгробие', sl ? uniqN(S.objs.filter(o => o.type === 'slab').map(q => `${isDeco(q.stype) ? DECO[q.stype].toLowerCase() : tOf(SLAB_T, q.stype)[1].toLowerCase()}, ${q.l}×${q.w}×${q.t} см, ${st(q.stone || S.stone).n.toLowerCase()}`)) : 'нет'],
+    ...(S.objs.some(isPart) ? [['Детали', S.objs.filter(isPart).map(o => `${o.pn.toLowerCase()} ${o.pd}, ${st(o.stone || S.stone).n.toLowerCase()}`).join('; ')]] : []),
     ['Основной камень', `${stone().n} (${stone().c})`],
     ['Участок', `${S.plot.w}×${S.plot.d} см${S.podium ? `, цоколь ${S.podium} см` : ''}${S.mplate && S.mplate !== 'none' ? ', на установочных плитах 130×195' : ', на земле'}, покрытие: ${sn(S.surface).toLowerCase()}`],
     ['Ограда', S.fence.on ? `${(FENCE_T.find(t => t[0] === (S.fence.type || 'posts')) || [0, 'столбики'])[1]}` : 'нет']
@@ -2346,20 +2702,19 @@ async function buildReport() {
   const sec = (t, b) => b ? `<h2>${t}</h2>${b}` : '';
   const html = `<div class="co"><div>${LOGO_SVG}<div class="cosub">${esc(COMPANY.sub)}</div></div><div style="text-align:right">${esc(COMPANY.phone)}<br>${esc(COMPANY.addr)}<br>${esc(COMPANY.site)} · ${esc(COMPANY.hours)}</div></div>
   <div style="display:flex;justify-content:space-between;align-items:baseline;gap:12px"><h1 style="font-size:26px">Проект памятника № ${num}</h1><span class="small">${fmt}</span></div>
-  ${sec('Клиент', `<dl class="kv">${CL_F.map(([k, l]) => `<dt>${l}</dt><dd>${esc(c[k] || '—')}</dd>`).join('')}</dl>`)}
-  <h2>Эскиз</h2><div class="shots"><img src="${s34}" alt="Общий вид"><div class="col"><img src="${sF}" alt="Вид спереди"><img src="${sT}" alt="Вид сверху"></div></div>
-  <p class="small">Общий вид, вид спереди и сверху. Эскиз из конструктора: цвет и рисунок камня на фото могут отличаться от натурального.</p>
-  ${sec('Состав комплекса', `<dl class="kv">${kv.map(([a, b]) => `<dt>${a}</dt><dd>${esc(b)}</dd>`).join('')}</dl>`)}
+  <div class="two"><div>${sec('Клиент', `<dl class="kv">${CL_F.filter(([k]) => c[k]).map(([k, l]) => `<dt>${l}</dt><dd>${esc(c[k])}</dd>`).join('') || '<dt>—</dt><dd>данные клиента не заполнены</dd>'}</dl>`)}</div><div>${sec('Состав комплекса', `<dl class="kv">${kv.map(([a, b]) => `<dt>${a}</dt><dd>${esc(b)}</dd>`).join('')}</dl>`)}</div></div>
+  <h2>Эскиз</h2><div class="shots sk"><img src="${s34}" alt="Общий вид"><img src="${sF}" alt="Участок"><img src="${sT}" alt="Вид сверху"></div>
+  <p class="small">Комплекс, участок целиком и вид сверху. Цвет и рисунок камня на эскизе могут отличаться от натурального.</p>
   ${sec('Оформление стелы', `<div class="shots" style="grid-template-columns:1fr 1.4fr"><div>${face ? `<img class="face" src="${face}" alt="Фасад стелы">` : ''}</div><div>
     ${texts.length ? `<p><b>Надписи</b></p>${texts.map(d => `<div class="txt" style="margin-bottom:6px">${esc(d.text)}</div><p class="small" style="margin:0 0 8px">${d.cut ? 'резные буквы' : 'гравировка'}, шрифт ${esc(d.font)}, высота букв ≈ ${d.fs} см</p>`).join('')}` : ''}
-    ${ports.length ? `<p><b>Портреты: ${ports.length}</b> — ${ports.map(d => PT_NAMES[d.pt].toLowerCase()).join(', ')}</p><div class="imgs">${portImgs.map((u, i) => u ? `<figure><img src="${u}" alt=""><figcaption>Фото ${i + 1}</figcaption></figure>` : `<figure><div class="small">Фото не загружено</div></figure>`).join('')}</div>` : ''}
-    ${gfx.length ? `<p><b>Графика: ${gfx.length}</b></p><div class="imgs gfxr">${gfx.map((d, i) => `<figure>${gfxImgs[i] ? `<img src="${gfxImgs[i]}" alt="">` : ''}<figcaption>${esc(CAT_NAMES[d.cat] || '')} №${d.n}</figcaption></figure>`).join('')}</div>` : ''}
+    ${ports.length ? `<p><b>Портреты: ${ports.length}</b> — ${[...new Set(ports.map(d => PT_NAMES[d.pt].toLowerCase()))].join(', ')}</p>` : ''}${gfx.length ? `<p><b>Графика: ${gfx.length}</b> — ${gfx.map(d => `${esc((CAT_NAMES[d.cat] || '').toLowerCase())} ${gfxNo(d)}`).join(', ')}</p>` : ''}
+    ${ports.length || gfx.length ? `<div class="imgs">${portImgs.map((u, i) => u ? `<figure><img src="${u}" alt=""><figcaption>Фото ${i + 1}</figcaption></figure>` : `<figure><div class="small">Фото не загружено</div></figure>`).join('')}${gfx.map((d, i) => `<figure class="gfxr">${gfxImgs[i] ? `<img src="${gfxImgs[i]}" alt="">` : ''}<figcaption>${esc(CAT_NAMES[d.cat] || '')} ${gfxNo(d)}</figcaption></figure>`).join('')}</div>` : ''}
     ${!texts.length && !ports.length && !gfx.length ? '<p class="small">Оформление не выбрано.</p>' : ''}</div></div>`)}
   ${BK.length ? `<h2>Тыльная сторона стелы</h2><div class="shots" style="grid-template-columns:1fr 1.4fr"><div>${backImg ? `<img class="face" src="${backImg}" alt="Тыльная сторона">` : ''}</div><div>
     ${bTexts.length ? `<p><b>Надписи</b></p>${bTexts.map(d => `<div class="txt" style="margin-bottom:6px">${esc(d.text)}</div><p class="small" style="margin:0 0 8px">${d.cut ? 'резные буквы' : 'гравировка'}, шрифт ${esc(d.font)}, высота букв ≈ ${d.fs} см</p>`).join('')}` : ''}
     ${bPorts.length ? `<p><b>Портреты: ${bPorts.length}</b></p><div class="imgs">${bPortImgs.map((u, i) => u ? `<figure><img src="${u}" alt=""><figcaption>Фото ${i + 1}</figcaption></figure>` : '<figure><div class="small">Фото не загружено</div></figure>').join('')}</div>` : ''}
-    ${bGfx.length ? `<p><b>Графика: ${bGfx.length}</b></p><div class="imgs gfxr">${bGfx.map((d, i) => `<figure>${bGfxImgs[i] ? `<img src="${bGfxImgs[i]}" alt="">` : ''}<figcaption>${esc(CAT_NAMES[d.cat] || '')} №${d.n}</figcaption></figure>`).join('')}</div>` : ''}</div></div>` : ''}
-  <h2>Смета</h2><p class="small noprint">Менеджер может поправить любую цену прямо здесь и добавить свою позицию в любой раздел — всё сразу пересчитается и попадёт в печать.</p><table class="rest"><tbody>${gs.map(([g, a]) => `<tr class="g"><td colspan="2">${esc(g)}</td></tr>` + a.map(i => `<tr${i.ovr ? ' class="ovr"' : ''}><td>${i.xid != null ? `<input class="rin rn" data-xn="${i.xid}" value="${esc(i.n)}" aria-label="Название позиции">` : esc(i.n)}</td><td class="p">${i.disc ? rub(i.p) : `${i.est ? '≈ ' : ''}<input class="rin rp" type="number" min="0" step="100" ${i.xid != null ? `data-xp="${i.xid}"` : `data-ovr="${esc(i.n)}"`} value="${Math.round(i.p)}" aria-label="Цена"> ₽`}${i.ovr ? ` <button class="lnk noprint" data-ovrx="${esc(i.n)}" title="Вернуть цену по прайсу">↺</button>` : ''}${i.xid != null ? ` <button class="lnk noprint" data-xdel="${i.xid}" title="Удалить">✕</button>` : ''}</td></tr>`).join('') + (g === 'Скидка' ? '' : `<tr class="noprint"><td colspan="2"><button class="lnk" data-xadd="${esc(g)}">+ позиция в «${esc(g)}»</button></td></tr>`)).join('')}</tbody>
+    ${bGfx.length ? `<p><b>Графика: ${bGfx.length}</b></p><div class="imgs gfxr">${bGfx.map((d, i) => `<figure>${bGfxImgs[i] ? `<img src="${bGfxImgs[i]}" alt="">` : ''}<figcaption>${esc(CAT_NAMES[d.cat] || '')} ${gfxNo(d)}</figcaption></figure>`).join('')}</div>` : ''}</div></div>` : ''}
+  <h2>Смета</h2><p class="small noprint">Менеджер может поправить любую цену прямо здесь и добавить свою позицию в любой раздел — всё сразу пересчитается и попадёт в печать.</p><table class="rest"><tbody>${gs.map(([g, a]) => `<tr class="g"><td colspan="2">${esc(g)}</td></tr>` + a.map(i => `<tr${i.ovr ? ' class="ovr"' : ''}><td>${i.xid != null ? `<input class="rin rn" data-xn="${i.xid}" value="${esc(i.n)}" aria-label="Название позиции">` : esc(i.n.replace(/ — Комплекс (№|К|со стр).*$/, ''))}</td><td class="p">${i.disc ? rub(i.p) : `${i.est && i.p ? '≈ ' : ''}<input class="rin rp" type="number" min="0" step="100" ${i.xid != null ? `data-xp="${i.xid}"` : `data-ovr="${esc(i.n)}"`} value="${Math.round(i.p)}" aria-label="Цена"><span class="noprint"> ₽</span><span class="pv">${i.p ? rub(i.p) : 'уточняется'}</span>`}${i.ovr ? ` <button class="lnk noprint" data-ovrx="${esc(i.n)}" title="Вернуть цену по прайсу">↺</button>` : ''}${i.xid != null ? ` <button class="lnk noprint" data-xdel="${i.xid}" title="Удалить">✕</button>` : ''}</td></tr>`).join('') + (g === 'Скидка' ? '' : `<tr class="noprint"><td colspan="2"><button class="lnk" data-xadd="${esc(g)}">+ позиция в «${esc(g)}»</button></td></tr>`)).join('')}</tbody>
   <tfoot><tr><td>Итого без установки</td><td class="p">${anyEst ? '≈ ' : ''}${rub(tot)}</td></tr></tfoot></table>
   <p class="small">Цены по прайсу мастерской. ${anyEst ? '«≈» — ориентировочная цена: нестандартный размер, форма или камень, уточняется у менеджера. ' : ''}Установка, доставка, фундамент и демонтаж в смету не входят.</p>
   ${sec('Пожелания клиента', c.wish ? `<div class="txt">${esc(c.wish)}</div>` : '')}
@@ -2371,6 +2726,7 @@ async function buildReport() {
 }
 let repNum = '';
 function shotEx(w, hh) { // close 3/4 view of the complex, like the catalog renders
+  noShift();
   const was = sel, cp = cam.position.clone(), ct = ctl.target.clone(), sz = R.getSize(new THREE.Vector2()), pr = R.getPixelRatio(), asp = cam.aspect;
   sel = null; updateSelLine(); tween = null;
   const m = mon(), xs = [], zs = []; let top = 100; for (const o of S.objs) { const e = ext(o); if (o.type === 'thuja' || o.type === 'bench' || o.type === 'table') continue; xs.push(e.x0, e.x1); zs.push(e.z0, e.z1); top = Math.max(top, size(o).h + (S.podium || 0)); }
@@ -2394,6 +2750,7 @@ async function compareExamples(only) {
   $('#rDoc').innerHTML = `<div style="display:grid;grid-template-columns:repeat(2,1fr);gap:4px">${out.map(([k, n, u]) => `<div style="position:relative"><img src="parts/${k}.webp" style="width:100%;height:190px;object-fit:contain;background:#fff;border:1px solid #ccc;display:block"><b style="position:absolute;left:4px;top:2px;font:700 13px system-ui;color:#c00">${k}</b></div><img src="${u}" style="width:100%;height:190px;object-fit:cover;border:1px solid #ccc;display:block">`).join('')}</div>`;
 }
 async function openReport() {
+  leaveMods();
   if (fOpen) closeFacade(); closeModal();
   $('#rDoc').innerHTML = '<p>Готовлю отчёт…</p>'; $('#report').hidden = false;
   await new Promise(r => setTimeout(r, 30));
@@ -2446,7 +2803,7 @@ $('#rClose').onclick = () => { $('#report').hidden = true; };
 $('#rPrint').onclick = () => window.print();
 $('#rReset').onclick = e => armTwice(e.currentTarget, 'Точно сбросить смету?', resetEstimate);
 $('#rSave').onclick = () => {
-  const cl = $('#rDoc').cloneNode(true); cl.querySelectorAll('.noprint').forEach(n => n.remove()); cl.querySelectorAll('input.rin').forEach(n => n.replaceWith(document.createTextNode(n.classList.contains('rp') ? (+n.value).toLocaleString('ru-RU') : n.value)));
+  const cl = $('#rDoc').cloneNode(true); cl.querySelectorAll('.noprint').forEach(n => n.remove()); cl.querySelectorAll('.pv').forEach(n => n.replaceWith(document.createTextNode(n.textContent))); cl.querySelectorAll('input.rin').forEach(n => n.classList.contains('rp') ? n.remove() : n.replaceWith(document.createTextNode(n.value)));
   const css = [...document.querySelectorAll('style')].map(x => x.textContent).join('\n').match(/#rDoc[^{]*\{[^}]*\}/g) || [];
   const doc = `<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Проект памятника № ${repNum}</title><link href="https://fonts.googleapis.com/css2?family=Forum&display=swap" rel="stylesheet"><style>body{background:#eee;margin:0;padding:18px}${css.join('\n')}@media print{body{background:#fff;padding:0}#rDoc{box-shadow:none;padding:0}}</style></head><body><div id="rDoc">${cl.innerHTML}</div></body></html>`;
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([doc], {type:'text/html'})); a.download = `Проект памятника ${repNum}.html`; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
@@ -2467,15 +2824,16 @@ function closeModal() { $$('.modal').forEach(m => m.classList.remove('on')); }
 $$('[data-close]').forEach(b => b.onclick = closeModal);
 $$('.modal').forEach(m => m.addEventListener('click', e => { if (e.target === m) closeModal(); }));
 function openReq() {
+  leaveMods();
   const was = sel; sel = null; updateSelLine(); if (fOpen) closeFacade();
-  const cp = cam.position.clone(), ct = ctl.target.clone(); tween = null; setView('p34', true); cam.lookAt(ctl.target); R.render(scene, cam); $('#snap').src = R.domElement.toDataURL('image/jpeg', 0.88); cam.position.copy(cp); ctl.target.copy(ct); cam.lookAt(ct); sel = was; updateSelLine();
+  noShift(); const cp = cam.position.clone(), ct = ctl.target.clone(); tween = null; setView('p34', true); cam.lookAt(ctl.target); R.render(scene, cam); $('#snap').src = R.domElement.toDataURL('image/jpeg', 0.88); cam.position.copy(cp); ctl.target.copy(ct); cam.lookAt(ct); sel = was; updateSelLine();
   syncClientInputs(); $('#reqOut').hidden = true; $('#reqForm').hidden = false; $('#mReq').classList.add('on');
 }
 $('#reqBtn').onclick = openReq;
 $('#reqForm').addEventListener('submit', e => {
   e.preventDefault(); const gs = priceItems(), m = mon(), c = cl(); c.name = $('#rName').value; c.phone = $('#rPhone').value; c.wish = $('#rCom').value; saveClient();
   const lines = ['Заявка с конструктора памятника', `Имя: ${c.name || '—'}`, `Телефон: ${c.phone || '—'}`, ...(c.contact ? [`Связь: ${c.contact}`] : []), ...(c.place ? [`Кладбище, участок: ${c.place}`] : []), ...(c.date ? [`Срок: ${c.date}`] : []), `Пожелания: ${c.wish || '—'}`, ...(c.note ? [`Примечания: ${c.note}`] : []), '',
-    `Участок: ${S.plot.w}×${S.plot.d} см. Основной камень: ${stone().n} (${stone().c}). Модель стелы №${m.form}.`, ''];
+    `Участок: ${S.plot.w}×${S.plot.d} см. Основной камень: ${stone().n} (${stone().c}). ${cxCur() ? cxCur().C.name + ', ' + cxCur().V.lab + '.' : 'Модель стелы: ' + formTxt(m.form) + '.'}`, ''];
   for (const [g, a] of gs) { lines.push(g + ':'); a.forEach(i => lines.push(`  ${i.n} — ${i.est ? '≈ ' : ''}${rub(i.p)}`)); }
   lines.push('', `Итого без установки: ${rub(totalOf(gs))}`);
   const txt = S.decals.filter(d => d.kind === 'text').map(d => d.text.replace(/\n/g, ' / ')).concat((S.back || []).filter(d => d.kind === 'text').map(d => 'сзади: ' + d.text.replace(/\n/g, ' / ')));
@@ -2526,15 +2884,29 @@ function applyTypeK() {
   if (P.mountPlate == null) P.mountPlate = 15000;
   if (!P.fbSticks) P.fbSticks = [[50, 3000], [60, 3000], [70, 3000], [100, 5200], [120, 5800], [130, 7000]];
   if (!P.pylons) P.pylons = [[120, 20, 8, 63000], [140, 25, 8, 71000], [140, 40, 8, 101000], [170, 40, 8, 106000]];
+  if (!P.pyl2) { P.pyl2 = 1; for (const e of [[65, 10, 15, 34500], [75, 10, 15, 43000]]) if (!P.pylons.some(q => q[0] === e[0] && q[1] === e[1])) P.pylons.push(e); }
   if (!P.stoneExact) P.stoneExact = {ua_leznik:{stela:{'80x40x5':55000, '90x45x5':62000}, slab:{'100x50x5':68000, '120x60x5':103000}, base:{'100x15x15':85000}}, ua_pokost:{stela:{'80x40x5':27000, '90x45x5':38000}, slab:{'120x60x5':70000}}};
   for (const [id, kb] of [['ua_leznik', 3.5], ['ua_pokost', 2]]) { const s = P.stones.find(x => x.id === id); if (s && s.kb == null) s.kb = kb; }
-  if (P.engr && P.engr.paintLetter === undefined) P.engr.paintLetter = 15;
+  for (const s of P.stones) if (s.cv == null) s.cv = ['ua_gabbro', 'ru_karel', 'in_black', 'crumb'].includes(s.id) ? 0 : 1;
+  if ((P.pver || 0) < 3) { // прайс январь 2026: цветные = лезник, портреты, рубленая буква, графика
+    P.pver = 3;
+    for (const v of P.vases || []) if (v.stone && v.stone !== 'ua_leznik') { const lv = (P.vases || []).find(x => x.stone === 'ua_leznik' && x.h === v.h); if (lv) v.p = lv.p; }
+    if (P.engr) { P.engr.full = 11000; P.engr.color = 18000; P.engr.cutLetter = 750; }
+    if (P.gfxPrice && P.gfxPrice.g) P.gfxPrice.g = [[1, 12, 600, 800], [13, 96, 900, 1200]];
+  }
+  if (P.pver < 4) { // сверка с «Осн. элемент.» прайса января 2026
+    P.pver = 4;
+    const b = (P.base || []).find(x => x.l === 80 && x.w === 30 && x.h === 30); if (b && b.p === 43000) b.p = 29100;
+    if (P.fancyLeg) { if (P.fancyLeg.table === 27000) P.fancyLeg.table = 20700; if (P.fancyLeg.bench === 16000) P.fancyLeg.bench = 10400; }
+    const L = P.stoneExact.ua_leznik = P.stoneExact.ua_leznik || {}; L.base = Object.assign({'65x15x10':34500, '75x15x10':43000}, L.base || {});
+  }
+  if (P.pver < 5) { P.pver = 5; if (P.engr && (P.engr.paintLetter === undefined || P.engr.paintLetter === 15)) P.engr.paintLetter = 0; }
   if (P.cutHole === undefined) P.cutHole = 9000;
   if (!P.metalBench) P.metalBench = [{n:'Лавка кованая с деревом, 120 см', l:120, p:18000}, {n:'Лавка кованая с деревом, 150 см', l:150, p:22000}];
   P.archP = Object.assign({colM:16000, roundK:1.6, lintelM:18000, archM:42000, kiotTop:38000, balM:16000, pillarM:14000, crossM:26000}, P.archP || {});
 }
 applyTypeK();
-const DEFAULT_P = JSON.parse(JSON.stringify(P));
+const DEFAULT_P = JSON.parse(JSON.stringify(P)); delete DEFAULT_P.pver; // сохранённые раньше цены без отметки версии получат правки прайса января 2026
 function setPrices(obj) { for (const k of Object.keys(P)) delete P[k]; Object.assign(P, JSON.parse(JSON.stringify(obj))); if (typeof DEFAULT_P !== 'undefined' && P.stones) for (const st of DEFAULT_P.stones) if (!P.stones.some(x => x.id === st.id)) P.stones.push(JSON.parse(JSON.stringify(st))); applyTypeK(); for (const k in matCache) if (k.startsWith('st')) delete matCache[k]; }
 try { const lp = localStorage.getItem('pamyatnik-prices'); if (lp) setPrices(Object.assign(JSON.parse(JSON.stringify(DEFAULT_P)), JSON.parse(lp))); } catch (e) {}
 let DB = null, CAN_EDIT = false, priceDirty = false;
@@ -2544,6 +2916,7 @@ let DB = null, CAN_EDIT = false, priceDirty = false;
     DB = await claude.use('db'); const us = await claude.use('user');
     if (us && us.canEdit) { try { CAN_EDIT = !!(await us.canEdit()); } catch (e) {} }
     if (!DB) return;
+    DB.doc('config/stlnum').get().then(q => { if (q.exists && q.data().json) modLoad(q.data().json); }).catch(() => {});
     const snap = await DB.doc('config/prices').get();
     if (snap.exists && snap.data().json) { setPrices(Object.assign(JSON.parse(JSON.stringify(DEFAULT_P)), JSON.parse(snap.data().json))); if (S && R) refresh(); }
   } catch (e) {}
@@ -2555,9 +2928,9 @@ const PSECT = [
   ['Подставки (тумбы)', 'base', [['l', 'Длина'], ['w', 'Ширина'], ['h', 'Высота'], ['p', 'Цена, ₽']], {l:60, w:20, h:15, p:0}],
   ['Цветники', 'flowerbeds', [['l', 'Длина'], ['w', 'Ширина'], ['p', 'Цена, ₽']], {l:100, w:50, p:0}],
   ['Надгробные плиты', 'plates', [['l', 'Длина'], ['w', 'Ширина'], ['t', 'Толщина'], ['p', 'Цена, ₽']], {l:100, w:50, t:5, p:0}],
-  ['Камни', 'stones', [['n', 'Название', 1], ['c', 'Страна', 1], ['k', 'Коэф. (вазы, мелочь)'], ['kb', 'Коэф. (стела, плита, тумба)']], null],
-  ['Цветник — палки 10×8 (любой цветник = 2 палки по длине + 2 по ширине)', 'fbSticks', [['0', 'Длина, см'], ['1', 'Цена, ₽']], [80, 0]],
-  ['Пилоны (лезник / покост)', 'pylons', [['0', 'Высота'], ['1', 'Ширина'], ['2', 'Толщина'], ['3', 'Цена, ₽']], [100, 20, 8, 0]],
+  ['Камни (цветной = 1: цена как у лезника)', 'stones', [['n', 'Название', 1], ['c', 'Страна', 1], ['cv', 'Цветной (1/0)'], ['k', 'Коэф. (вазы, мелочь)'], ['kb', 'Коэф. (стела, плита, тумба)']], null],
+  ['Цветник — палки 10×8 (2 боковые + передняя снаружи во всю ширину + задняя между боковыми)', 'fbSticks', [['0', 'Длина, см'], ['1', 'Цена, ₽']], [80, 0]],
+  ['Пилоны (цветной камень)', 'pylons', [['0', 'Высота'], ['1', 'Ширина'], ['2', 'Толщина'], ['3', 'Цена, ₽']], [100, 20, 8, 0]],
   ['Вазы', 'vases', [['n', 'Название', 1], ['h', 'Высота'], ['p', 'Цена, ₽']], {n:'Ваза', h:30, p:0}],
   ['Лампадки', 'lamps', [['n', 'Название', 1], ['p', 'Цена, ₽']], {n:'Лампадка', p:0}],
   ['Кубики', 'cubes', [['s', 'Размер', 1], ['p', 'Цена, ₽']], {s:'20/20/20', p:0}],
@@ -2568,12 +2941,12 @@ const PSECT = [
 ];
 const PSINGLE = [
   ['Отдельные цены', [['doubleSurcharge', 'Доплата за двойную стелу'], ['ball', 'Шар на столбик'], ['tileM2', 'Плитка (Индия), за м²'], ['mountPlate', 'Плиты установочные 2 шт. 195×130'], ['fancyLeg.table', 'Фигурная ножка стола'], ['fancyLeg.bench', 'Фигурная ножка лавки'], ['polish.stela', 'Полировка фасок: стела'], ['polish.base', 'Полировка фасок: тумба'], ['polish.flowerbed', 'Полировка фасок: цветник'], ['polish.slab', 'Полировка фасок: плита']]],
-  ['Оформление', [['engr.portrait', 'Портрет'], ['engr.bust', 'Бюст'], ['engr.full', 'Полный рост'], ['engr.color', 'Цветной портрет'], ['engr.metrika', 'Метрика (ФИО и даты)'], ['engr.letter', 'Текст, 1 буква'], ['engr.cutLetter', 'Рубленая буква']]],
+  ['Оформление', [['engr.portrait', 'Портрет'], ['engr.bust', 'Бюст'], ['engr.full', 'Полный рост'], ['engr.color', 'Цветной портрет'], ['engr.metrika', 'Метрика (ФИО и даты)'], ['engr.letter', 'Текст, 1 буква'], ['engr.cutLetter', 'Резная (рубленая) буква']]],
   ['Новые формы без резьбы: фигурная резка', [['genCut.0', 'Прямой верх'], ['genCut.1', 'Простая фигура'], ['genCut.2', 'Волна, двойная арка'], ['genCut.3', 'Капля, пламя, сердце']]],
   ['Скульптурные и литые модели (цена стелы целиком, 0 — «по запросу»)', Object.keys(SH).filter(f => SH[f].nm).map(f => ['nmPrice.' + f, nmTitle(f)])],
   ['Декоративные плиты', [['decoK', 'Коэффициент за фигурный рез (×)']]],
   ['Ограды О1–О5, за погонный метр', [['fenceM.o1', 'О1: панели'], ['fenceM.o2', 'О2: панели (лезники)'], ['fenceM.o3', 'О3: волна'], ['fenceM.o4', 'О4: балясины'], ['fenceM.o5', 'О5: высокие углы']]],
-  ['Стелы по примерам и прорези', [['exCarve.0', 'Резьба формы «по примеру», малая стела'], ['exCarve.1', 'Резьба формы «по примеру», большая стела'], ['cutHole', 'Прорезь-крест в стеле'], ['engr.paintLetter', 'Покраска буквы (краска / золото)']]],
+  ['Стелы по примерам и прорези', [['exCarve.0', 'Резьба формы «по примеру», малая стела'], ['exCarve.1', 'Резьба формы «по примеру», большая стела'], ['cutHole', 'Прорезь-крест в стеле'], ['engr.paintLetter', 'Покраска буквы (в прайсе цены нет, 0 — не считать)']]],
   ['Мебель', [['arcBenchK', 'Полукруглая лавка, коэффициент к цене (×)'], ['metalBench.0.p', 'Лавка кованая с деревом, 120 см'], ['metalBench.1.p', 'Лавка кованая с деревом, 150 см']]],
   ['Архитектура: колонны, порталы, арки, киоты', [['archP.colM', 'Колонна 20×20, за 1 м высоты'], ['archP.roundK', 'Круглая или точёная колонна (×)'], ['archP.lintelM', 'Перекладина портала, за 1 м'], ['archP.archM', 'Арочное перекрытие, за 1 м пролёта'], ['archP.kiotTop', 'Купол киота с крестом'], ['archP.balM', 'Балюстрада, за пог. м'], ['archP.pillarM', 'Пилон-вставка 16 см, за 1 м высоты'], ['archP.crossM', 'Крест у стелы, за 1 м высоты']]]
 ];
@@ -2584,7 +2957,7 @@ function priceTable([title, key, cols, tpl]) {
 function renderPrices() {
   let h = PSECT.map(priceTable).join('');
   h += PSINGLE.map(([t, fs]) => `<details class="pe"><summary>${esc(t)}</summary><div class="pg">${fs.map(([p, n]) => `<label class="f">${esc(n)}<input type="number" step="any" data-pp="${p}" value="${esc(getPath(P, p) ?? '')}"></label>`).join('')}</div></details>`).join('');
-  h += `<details class="pe"><summary>Фрезерные работы (ЧПУ), каталог №1–286 <small>${Object.keys(P.frez || {}).length}</small></summary><p class="hint">Цена фрезерной работы добавляется к цене стелы. Две колонки: розница и опт.</p><label class="f" style="margin:0 12px 8px">Какую цену ставить в смету<select data-ppsel="frezMode"><option value="r"${P.frezMode === 'opt' ? '' : ' selected'}>Розница</option><option value="opt"${P.frezMode === 'opt' ? ' selected' : ''}>Опт</option></select></label><div class="pg">${Object.entries(P.frez || {}).map(([n, v]) => `<label class="f">№${esc(n)}<span class="row2"><input type="number" data-pp="frez.${n}.0" value="${v[0]}" title="Розница"><input type="number" data-pp="frez.${n}.1" value="${v[1]}" title="Опт"></span></label>`).join('')}</div></details>`;
+  h += `<details class="pe"><summary>Фрезерные работы (ЧПУ), каталог №1–286 <small>${Object.keys(P.frez || {}).length}</small></summary><p class="hint">Цена фрезерной работы добавляется к цене стелы. Две колонки: розница и опт.</p><label class="f" style="margin:0 12px 8px">Какую цену ставить в смету<select data-ppsel="frezMode"><option value="r"${P.frezMode === 'opt' ? '' : ' selected'}>Розница</option><option value="opt"${P.frezMode === 'opt' ? ' selected' : ''}>Опт</option></select></label><div class="pg">${Object.entries(P.frez || {}).map(([n, v]) => `<label class="f">${/^S/.test(n) ? esc((Object.values(SH).find(x => x.fzp === n) || {}).fzn || n) + ' (3D)' : '№' + esc(n)}<span class="row2"><input type="number" data-pp="frez.${n}.0" value="${v[0]}" title="Розница"><input type="number" data-pp="frez.${n}.1" value="${v[1]}" title="Опт"></span></label>`).join('')}</div></details>`;
   h += `<details class="pe"><summary>Художественная резьба по моделям <small>${Object.keys(P.carve).length}</small></summary><p class="hint">Две цены: для стел до 120/60/8 и от 120/60/8.</p><div class="pg">${Object.entries(P.carve).map(([n, v]) => `<label class="f">№${esc(n)}<span class="row2"><input type="number" data-pp="carve.${n}.0" value="${v[0]}"><input type="number" data-pp="carve.${n}.1" value="${v[1]}"></span></label>`).join('')}</div></details>`;
   h += `<details class="pe"><summary>Графика, иконы, фоны, пейзажи</summary><div class="scroll"><table><thead><tr><th>Каталог</th><th>С №</th><th>По №</th><th>Средняя</th><th>Большая</th></tr></thead><tbody>${Object.entries(P.gfxPrice).map(([c, rs]) => rs.map((r, i) => `<tr><td>${CAT_NAMES[c]}</td>${[0, 1, 2, 3].map(j => `<td><input type="number" data-pp="gfxPrice.${c}.${i}.${j}" value="${r[j]}"></td>`).join('')}</tr>`).join('')).join('')}</tbody></table></div></details>`;
   h += `<details class="pe"><summary>Надбавки за тип тумбы, цветника, надгробия, %</summary><div class="pg">${[['base', BASE_T, 'Тумба'], ['fb', FB_T, 'Цветник'], ['slab', SLAB_T, 'Надгробие']].map(([g, list, gn]) => list.map(t => `<label class="f">${gn}: ${esc(t[1].toLowerCase())}<input type="number" step="any" data-ppct="typeK.${g}.${t[0]}" value="${Math.round((P.typeK[g][t[0]] || 0) * 100)}"></label>`).join('')).join('')}</div></details>`;
@@ -2626,11 +2999,15 @@ async function boot() {
   fitAll(); cur = snapshot(); loadFiles();
   if (!window.THREE || !THREE.OrbitControls) { $('#loading').textContent = 'Не удалось загрузить 3D-библиотеку. Проверьте интернет и обновите страницу.'; return; }
   initScene(); bindPane(); bindBoard();
-  await Promise.all(P.stones.filter(s => s.tex).map(s => new Promise(res => { const im = new Image(); im.onload = () => { STONE_IMG[s.id] = im; res(); }; im.onerror = res; im.src = `stone/${s.id}.jpg`; })));
+  let booted = false; // камень, который догрузился позже старта, подставляем в уже собранную сцену
+  const late = id => { delete granCache[id]; for (const c of [matCache, faceCache]) for (const k in c) if (k.includes(id)) delete c[k]; refresh(); };
+  await Promise.race([Promise.all(P.stones.filter(s => s.tex).map(s => new Promise(res => { const im = new Image(); im.addEventListener('load', () => { if (STONE_IMG[s.id]) return; STONE_IMG[s.id] = im; res(); if (booted) late(s.id); }); loadImg(im, `stone/${s.id}.jpg`); }))), new Promise(r => setTimeout(r, 7000))]);
+  booted = true;
   if (!SH[mon().form].gen) getImg(`forms/f${mon().form}.webp`);
   refresh();
   $('#loading').remove();
   Promise.all(FONTS.map(f => document.fonts.load(`32px "${f[0]}"`))).then(() => { scheduleCompose(); if (fOpen) renderBoard(); }).catch(() => {});
 }
+window.__P = () => P; window.__S = () => S; window.__FC = () => FC; window.__T3 = () => ({R, scene, cam, root:objRoot}); // для проверок
 boot();
 }
