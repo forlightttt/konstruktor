@@ -53,21 +53,22 @@ function genPts(topF, sideF) {
   if (SH['1112']) SH['1112'].plain = 1;
 }
 for (const k in window.CXN || {}) GEN[k] = {name:CXN[k], cx:0, cxo:1};
-const genCut = f => GEN[f] ? (P.genCut || [0, 1200, 1800, 2500])[Math.min(3, Math.round(GEN[f].cx))] : 0;
+const genCut = f => GEN[f] ? (P.genCut || [0, 0, 0, 0])[Math.min(3, Math.round(GEN[f].cx))] : 0;
 const svgForm = f => { const p = SH[f].pts, ar = isDbl(f) ? 2 : 0.5, W = 60 * (ar > 1 ? 1.6 : 0.8), Hh = W / ar; return `<svg viewBox="-4 -4 ${W + 8} ${Hh + 8}" xmlns="http://www.w3.org/2000/svg"><path d="M${p.map(q => (q[0] * W).toFixed(1) + ' ' + ((1 - q[1]) * Hh).toFixed(1)).join('L')}Z" fill="#1d1e21" stroke="#55585e" stroke-width="1"/></svg>`; };
 
 const crossName = f => f === 'k0' ? 'Православный крест' : 'Крест ' + f.replace('k', 'к');
 const isCross = f => /^k/.test(f) || f === '86';
 const fRank = f => /^zs/.test(f) ? 5 : /^z/.test(f) ? 4 : /^g/.test(f) ? 3 : /^k/.test(f) ? 2 : /^p/.test(f) ? 1 : 0;
 const FORMS = Object.keys(SH).sort((a, b) => (fRank(a) - fRank(b)) || (parseInt(a.replace(/\D/g, '')) - parseInt(b.replace(/\D/g, ''))));
-const FB_H = 10, FB_PL = 8, FB_REST = 3, GR_CM = 40; // FB_REST — на сколько плита опирается на переднюю палку
+const FB_H = 10, FB_PL = 8, FB_REST = 0, GR_CM = 40; // FB_REST — на сколько плита опирается на переднюю палку
 // стандартные цветники под надгробную плиту: [длина цветника, ширина цветника, длина плиты, ширина плиты]
-const FB_STD = [[77, 50, 80, 40], [97, 60, 100, 50], [117, 70, 120, 60]];
-const FB_ALIAS = {'97x60':'100x50', '117x70':'120x70'}; // цена цветника по прайсу
+const FB_STD = [[80, 50, 80, 40], [100, 60, 100, 50], [120, 70, 120, 60]];
 const fbStd = lm => FB_STD.find(s => String(s[0]) === String(lm));
-// длина цветника o.l — вместе с передней палкой; «97×60» — это боковые палки 97 см, передняя (8 см) стоит снаружи
-const fbDim = o => o.ftype === 'round' || o.ftype === 'arch' || o.sk ? `${o.l}×${o.w} см` : `${o.l - FB_PL}×${o.w} см (с передней палкой ${o.l}×${o.w})`;
-const normLen = lm => lm === '100' ? '97' : lm === '120' ? '117' : lm === '80' ? '77' : lm;
+// размер цветника — как в прайсе: длина боковой палки × ширина; передняя палка (8 см) стоит снаружи, o.l — длина вместе с ней
+const fbDim = o => `${o.sk ? o.l : o.l - FB_PL}×${o.w} см`;
+const normLen = lm => lm === '97' ? '100' : lm === '117' ? '120' : lm === '77' ? '80' : lm;
+// цветник из «Набора» прайса: до 110 см высоты — 100×60, от 120 см — 120×70; двойник — 100×100 / 120×120
+const fbAutoDim = (m, many) => m.sw > m.sh * 1.2 ? (many ? (m.sw >= 120 ? [120, 70] : [100, 60]) : m.sw >= 120 ? [120, 120] : [100, 100]) : m.sh >= 120 ? [120, 70] : [100, 60];
 const FONTS = [['Forum','Классический'],['PT Serif','Строгий'],['Old Standard TT','Старинный'],['Marck Script','Рукописный'],['Ruslan Display','Славянский']];
 const PT_NAMES = {portrait:'Портрет (гравировка)', bust:'Бюст (гравировка)', full:'Полный рост (гравировка)', color:'Цветной портрет'};
 const CAT_NAMES = {g:'Графика', i:'Иконы', f:'Фоновое оформление', l:'Пейзажи'};
@@ -234,7 +235,7 @@ function mkDefault() {
   const s = {v:3, plot:{w:180, d:220}, stone:'ua_gabbro', grid:true, surface:'soil', env:true, fence:{on:false, post:0, step:50, ball:false, stone:null}, objs:[], decals:[]};
   const m = {id:uid++, type:'monument', x:0, z:-s.plot.d/2 + 25, rot:0, form:'1', sw:50, sh:100, st:5, polS:false, stS:null, baseOn:true, bl:60, bw:20, bh:15, autoBase:true, polB:false, stB:null, btype:'flat'};
   s.objs.push(m);
-  s.objs.push({id:uid++, type:'flowerbed', ftype:'classic', fh:10, x:0, z:0, rot:0, w:60, l:97, auto:true, lenMode:'97', attach:true, fill:'soil', pol:false, stone:null});
+  s.objs.push({id:uid++, type:'flowerbed', ftype:'classic', fh:10, x:0, z:0, rot:0, w:60, l:108, auto:true, lenMode:'std', attach:true, fill:'soil', pol:false, stone:null});
   s.decals = defaultDecals(m); s.dl = {w:m.sw, h:m.sh, dbl:false};
   return s;
 }
@@ -259,7 +260,7 @@ const setDL = a => { if (fSide === 'b') S.back = a; else S.decals = a; };
 const dec = id => DL().find(d => d.id === +id);
 const stoneRaw = id => P.stones.find(s => s.id === id) || P.stones.find(s => s.id === S.stone) || P.stones[0];
 /* все цветные камни стоят как лезник (красные строки прайса): цена берётся у лезника, название и вид — свои */
-const stoneOf = id => { const s = stoneRaw(id); if (!s || !s.cv || s.id === 'ua_leznik') return s; const L = P.stones.find(x => x.id === 'ua_leznik'); return L ? Object.assign({}, s, {k:L.k, kb:L.kb, est:0, pid:'ua_leznik'}) : s; };
+const stoneOf = id => { const s = stoneRaw(id); if (!s || !s.cv) return s; if (s.id === 'ua_leznik') return Object.assign({}, s, {est:1}); const L = P.stones.find(x => x.id === 'ua_leznik'); return L ? Object.assign({}, s, {k:L.k, kb:L.kb, est:1, pid:'ua_leznik'}) : s; };
 const stone = () => stoneOf(S.stone);
 const partStone = (o, f = 'stone') => stoneOf((o && o[f]) || S.stone);
 const firstFb = () => S.objs.find(o => o.type === 'flowerbed');
@@ -269,7 +270,7 @@ const sideExt = () => S.objs.filter(q => isSide(q) && q.attach && q.side !== 'c'
 function autoBase(o) {
   if (!o.autoBase) return;
   const ext2 = sideExt();
-  const dbl = isDbl(o.form), needL = Math.max(o.minBl || 0, (dbl && !o.split ? Math.max(40, Math.round(o.sw * 0.5)) : o.sw + 10) + 2 * ext2), needW = Math.max(18, o.st + 12), needH = dbl || o.sh >= 120 ? 20 : 15;
+  const dbl = isDbl(o.form), needL = Math.max(o.minBl || 0, (dbl && !o.split ? Math.max(40, Math.round(o.sw * 0.55)) : o.sw + (o.sw <= 45 ? 5 : 10)) + 2 * ext2), needW = Math.max(18, o.st + 12), needH = o.sw >= (dbl ? 120 : 60) ? 20 : 15; // 50/20/15, 60/20/15, 70/20/20 — тумбы из строк «Набор»
   const c = P.base.filter(b => b.l >= needL && b.w >= needW && b.h >= needH).sort((a, b) => a.p - b.p)[0];
   if (c) { o.bl = c.l; o.bw = c.w; o.bh = c.h; } else { o.bl = Math.ceil(needL / 5) * 5; o.bw = Math.ceil(needW / 5) * 5; o.bh = needH; }
 }
@@ -371,6 +372,7 @@ function fitAll() {
   for (const fb of fbs) {
     if (!fb.auto) continue;
     fb.w = att.length > 1 && fb.attach ? Math.max(30, Math.round((tot - gap * (att.length - 1)) / att.length)) : Math.max(30, Math.round(tot));
+    if (fb.lenMode === 'std') { const many = att.length > 1 && fb.attach, d = fbAutoDim(m, many); fb.l = d[0] + FB_PL; if (!(many && d[1] * att.length + gap > Math.max(tot, m.sw) + 60)) fb.w = d[1]; continue; }
     fb.lenMode = normLen(fb.lenMode); const sd = fbStd(fb.lenMode);
     if (sd) { fb.l = sd[0] + FB_PL; if (!(att.length > 1 && fb.attach && sd[1] * att.length + gap > tot + 40)) fb.w = sd[1]; continue; }
     if (fb.lenMode === 'plot') { const room = m.rot === 0 ? S.plot.d / 2 - (m.z + f.d / 2) : m.rot === 180 ? (m.z - f.d / 2) + S.plot.d / 2 : S.plot.w / 2 - Math.abs(m.x) - f.d / 2; fb.l = clamp(Math.floor((room - 10) / 5) * 5, 40, 300); }
@@ -379,7 +381,7 @@ function fitAll() {
   }
   const cov = S.objs.find(o => o.type === 'slab' && o.attach && (isDeco(o.stype) || o.mode === 'cover' || o.mode === 'inner'));
   if (cov) cov.mode = 'cover'; // плита всегда лежит на цветнике ступенькой
-  const ovh = 0; // цветник стоит вплотную к подставке; плита 100 см на боковых палках 97 см опирается на переднюю палку на 3 см, как на фото каталога
+  const ovh = 0; // цветник стоит вплотную к подставке; плита 100 см лежит на боковых палках 100 см, передняя палка остаётся открытой
   const totW = att.reduce((a, fb) => a + fb.w, 0) + gap * Math.max(0, att.length - 1); let cx = -totW / 2;
   for (const fb of att) { if (fb.lx != null) { placeFront(fb, m, f.d / 2 + ovh + fb.l / 2, fb.lx); continue; } if (fb.fx != null) { placeFront(fb, m, f.d / 2 + ovh + fb.l / 2, (fb.fx - 0.5) * m.sw); continue; } placeFront(fb, m, f.d / 2 + ovh + fb.l / 2, cx + fb.w / 2); cx += fb.w + gap; }
   for (const sl of S.objs.filter(o => o.type === 'slab')) {
@@ -422,9 +424,9 @@ const stelaY = m => (m.baseOn ? m.bh : 0) + (m.sy || 0); // низ стелы н
 const baseTop = () => { const m = mon(); return m ? stelaY(m) : 0; };
 function fitSide(o, m) { // pillar / cross standing on the base next to (or through) the stela
   if (o.auto !== false) {
-    if (o.kind === 'pillar') { o.h = o.hk ? Math.round(m.sh * o.hk) : m.sh + 12; o.w = o.pw || (o.side === 'c' ? 14 : 16); }
+    if (o.kind === 'pillar') { const T = (P.pylons || []).filter(r => r[2] === 8).sort((a, b) => a[0] - b[0] || a[1] - b[1]), r = o.side === 'c' ? null : T.find(r => r[0] >= m.sh + 12) || T[T.length - 1]; o.h = o.hk ? Math.round(m.sh * o.hk) : r ? r[0] : m.sh + 12; o.w = o.pw || (r && !o.hk ? r[1] : o.side === 'c' ? 14 : 16); }
     else if (o.side === 'c') { o.h = o.hk ? Math.round(m.sh * o.hk) : m.sh + 55; o.w = 42; o.c = 9; }
-    else { o.h = o.hk ? Math.round(m.sh * o.hk) : m.sh + 40; o.w = Math.round(o.h * (o.wk || 0.48)); o.c = Math.max(9, Math.round(o.h / 13)); }
+    else { const r = o.hk ? null : (P.crosses || []).slice().sort((a, b) => Math.abs(a[0] - m.sh - 40) - Math.abs(b[0] - m.sh - 40))[0]; o.h = o.hk ? Math.round(m.sh * o.hk) : r ? r[0] : m.sh + 40; o.w = r && !o.wk ? r[1] : Math.round(o.h * (o.wk || 0.48)); o.c = Math.max(9, Math.round(o.h / 13)); }
   }
   const half = o.kind === 'pillar' ? o.w / 2 : o.c / 2, dz = o.side === 'c' ? 0 : o.kind === 'cross' ? (o.front ? 1 : -1) * (m.st / 2 + 4.5) : 0;
   const lx = o.side === 'c' ? 0 : (o.side === 'r' ? 1 : -1) * (m.sw / 2 + half + (o.kind === 'pillar' ? 0 : 1) - (o.ov || 0));
@@ -528,21 +530,22 @@ function buildArch(g, o) {
   const rope = new THREE.Mesh(new THREE.BoxGeometry(0.6, 7, 0.6), gold); rope.position.y = hs + r - 3; g.add(rope);
 }
 // деталь комплекса: для камня из прайса — цена прайса, для другого камня — пропорция коэффициентов (все цветные камни стоят одинаково)
-function partPrice(o) { const s = partStone(o), k = x => x.kb || x.k || 1, s0 = o.stone0 ? stoneOf(o.stone0) : stoneOf('ua_gabbro'), r = k(s) / k(s0); if (r > 1.5 && o.plc) return {p:o.plc, est:false}; if (r < 0.7 && o.plg) return {p:o.plg, est:false}; return {p:o.pl * r, est:Math.abs(r - 1) > 0.001}; }
-function archItems(o, add, s) {
+function partPrice(o) { const s = partStone(o), k = x => x.kb || x.k || 1, s0 = o.stone0 ? stoneOf(o.stone0) : stoneOf('ua_gabbro'), r = k(s) / k(s0); if (r > 1.5 && s.cv) { if (o.plc) return {p:o.plc, est:false}; const d = cxDims(o.pd); if (d && d.length > 2) return redPrice(Math.min(...d) > 8 ? 'bar' : 'flat', d); } if (r < 0.7 && o.plg) return {p:o.plg, est:false}; return {p:o.pl * r, est:Math.abs(r - 1) > 0.001}; }
+function archItems(o, add, s, ask) {
   if (isPart(o)) { const q = partPrice(o); add(`${o.pn} ${o.pd} см, ${s.n.toLowerCase()}`, q.p, q.est); return; }
   if (o.kind === 'pillar') { const q = pylonPrice(o.h, o.w, s); add(`Пилон ${o.h}×${o.w}×8 см, ${s.n.toLowerCase()}`, q.p, q.est); return; }
   if (o.kind === 'post') { const [h, w, t] = postSz(o), q = pylonPrice(h, w, s); add(`Пилон ${h}×${w}×${t} см, ${s.n.toLowerCase()}`, q.p, q.est); return; }
-  if (o.kind === 'cross') { add(`Крест «${(CROSS_T.find(t => t[0] === o.ctype) || CROSS_T[0])[1].toLowerCase()}» ${o.h}×${o.w} см, ${s.n.toLowerCase()}`, P.archP.crossM * o.h / 100 * (o.ctype === 'latin' ? 1 : 1.3) * s.k, true); return; }
+  if (o.kind === 'cross') { add(`Крест «${(CROSS_T.find(t => t[0] === o.ctype) || CROSS_T[0])[1].toLowerCase()}» ${o.h}×${o.w} см, ${s.n.toLowerCase()}`, ...(q => [q.p, q.est])(crossPrice(o.h, o.w, s))); return; }
   const A = P.archP, k = s.k, cs = (o.c / 20) * (o.c / 20), rk = o.col === 'square' ? 1 : A.roundK, col = h => A.colM * h / 100 * cs * rk * k;
   const cn = ({square:'квадратные', round:'круглые', turned:'точёные'})[o.col] || 'квадратные', sn = s.n.toLowerCase();
-  if (o.kind === 'column') { add(`Колонна ${({square:'квадратная', round:'круглая', turned:'точёная'})[o.col] || ''} ${o.c}×${o.c}, высота ${o.h} см, ${sn}`, col(o.h), true); return; }
-  if (o.kind === 'balustrade') { add(`Балюстрада ${o.len} см, высота ${o.h} см, ${sn}`, A.balM * o.len / 100 * k, true); return; }
+  const put = (n, p) => p > 0 ? add(n, p, true) : ask(n); // колонн, арок и балюстрад в прайсе нет
+  if (o.kind === 'column') { put(`Колонна ${({square:'квадратная', round:'круглая', turned:'точёная'})[o.col] || ''} ${o.c}×${o.c}, высота ${o.h} см, ${sn}`, col(o.h)); return; }
+  if (o.kind === 'balustrade') { put(`Балюстрада ${o.len} см, высота ${o.h} см, ${sn}`, A.balM * o.len / 100 * k); return; }
   const D = archDims(o), span = (o.w + 2 * o.c) / 100;
-  if (o.kind === 'portal') { add(`Портал: 2 колонны (${cn}), высота ${o.h} см, проём ${o.w} см, ${sn}`, 2 * col(D.hc), true); add('Перекладина и карниз портала', A.lintelM * span * k, true); return; }
-  add(`${o.kind === 'kiot' ? 'Киот' : 'Арка'}: 2 колонны (${cn}), высота ${o.h} см, проём ${o.w} см, ${sn}`, 2 * col(D.hs), true);
-  add(o.kind === 'arch' ? `Арочное перекрытие${o.top === 'ogee' ? ' «кокошник»' : ''}` : 'Арочный свод и карниз киота', A.archM * span * k * (o.top === 'ogee' ? 1.25 : 1), true);
-  if (o.kind === 'kiot') add('Купол киота, крест и колокольчик', A.kiotTop * k, true);
+  if (o.kind === 'portal') { put(`Портал: 2 колонны (${cn}), высота ${o.h} см, проём ${o.w} см, ${sn}`, 2 * col(D.hc)); put('Перекладина и карниз портала', A.lintelM * span * k); return; }
+  put(`${o.kind === 'kiot' ? 'Киот' : 'Арка'}: 2 колонны (${cn}), высота ${o.h} см, проём ${o.w} см, ${sn}`, 2 * col(D.hs));
+  put(o.kind === 'arch' ? `Арочное перекрытие${o.top === 'ogee' ? ' «кокошник»' : ''}` : 'Арочный свод и карниз киота', A.archM * span * k * (o.top === 'ogee' ? 1.25 : 1));
+  if (o.kind === 'kiot') put('Купол киота, крест и колокольчик', A.kiotTop * k);
 }
 
 /* ---------------- pricing ---------------- */
@@ -553,27 +556,63 @@ function interpBy(list, keyFn, val) {
   for (let i = 0; i < a.length-1; i++) if (val >= a[i].k && val <= a[i+1].k) { const t = (val - a[i].k) / ((a[i+1].k - a[i].k) || 1); return a[i].p + t * (a[i+1].p - a[i].p); }
   return L.p;
 }
-function stelaRaw(w, h, t) {
-  const e = P.stela.find(e => e.h === h && e.w === w && e.t === t); if (e) return {p:e.p, est:false};
+// размера нет в прайсе — берём цену ближайшего большего размера прайса (заготовка), своих цен не придумываем
+const upTo = (list, fits) => list.filter(fits).sort((a, b) => a.p - b.p)[0];
+function stelaRaw(w, h, t) { return Object.assign(stelaRaw0(w, h, t), {d:[h, w, t]}); }
+function stelaRaw0(w, h, t) {
+  const a = Math.min(w, h), b = Math.max(w, h), e = P.stela.find(e => e.t === t && ((e.h === h && e.w === w) || (e.h === b && e.w === a))); if (e) return {p:e.p, est:false};
+  const u = upTo(P.stela, e => e.h >= b && e.w >= a && e.t >= t); if (u) return {p:u.p, est:true, as:`${u.h}×${u.w}×${u.t}`};
   const ts = [...new Set(P.stela.map(e => e.t))]; const tt = ts.reduce((a, b) => Math.abs(b - t) < Math.abs(a - t) ? b : a);
   return {p:interpBy(P.stela.filter(e => e.t === tt), e => e.h*e.w*e.t, h*w*t), est:true};
 }
-// крупные изделия из цветного камня: точные цены из прайса «Декоративные элементы, январь 2026», иначе коэффициент kb
+/* Цветной камень: ВСЕ цветные стоят как красные строки прайса (лезник).
+   1) размер есть в красных строках — цена строки; 2) размера нет — цена ближайшей большей красной строки;
+   3) больше всех красных — цена габбро этого размера × отношение «красная строка / габбро» ближайшей меньшей строки;
+   4) таких изделий в красном нет (тумбы, палки цветника, кубики) — по объёму от красных брусков. Пункты 2–4 помечаются «≈». */
+const sd3 = d => d.slice(0, 3).map(Number).sort((a, b) => b - a), vol3 = d => d[0] * d[1] * d[2];
+function redRows(kind) {
+  const flat = r => Math.min(r[0], r[1], r[2]) <= 8 && r[1] >= 20, all = [...(P.red || []), ...(P.pylons || []), ...(P.crosses || [])].filter(r => r[3] > 0).map(r => ({d:sd3(r), p:+r[3], n:`${r[0]}×${r[1]}×${r[2]}`, f:flat(r)}));
+  const T = kind === 'flat' ? all.filter(r => r.f) : [...all.filter(r => !r.f), ...(P.redB || []).filter(r => r[3] > 0).map(r => ({d:sd3(r), p:+r[3], n:`${r[0]}×${r[1]}×${r[2]}`}))];
+  return kind === 'stick' ? T.filter(r => r.d[0] >= 60) : T;
+}
+function redPrice(kind, dims, raw) {
+  const T = redRows(kind), d = sd3(dims), v = vol3(d), eq = r => r.d.every((x, i) => Math.abs(x - d[i]) < 0.01), e = T.find(eq); if (!T.length) return {p:0, est:true, red:1};
+  if (e) return {p:e.p, est:false, red:1};
+  const u = T.filter(r => r.d.every((x, i) => x >= d[i]) && vol3(r.d) <= 1.6 * v).sort((a, b) => a.p - b.p)[0]; if (u) return {p:u.p, est:true, red:1, as:u.n};
+  const under = T.filter(r => r.d.every((x, i) => x <= d[i])).sort((a, b) => b.p - a.p), lo = under.length ? under[0].p : 0;
+  if (kind === 'flat' && raw > 0) for (const c of under) { const g = [...P.plates.map(e => ({d:sd3([e.l, e.w, e.t]), p:e.p})), ...P.stela.map(e => ({d:sd3([e.h, e.w, e.t]), p:e.p}))].find(e => e.d.every((x, i) => x === c.d[i])); if (g) return {p:Math.max(lo, raw * c.p / g.p), est:true, red:1, calc:1}; }
+  let m = 0; const M = T.map(r => ({x:vol3(r.d), p:r.p})).sort((a, b) => a.x - b.x || a.p - b.p).map(r => ({x:r.x, p:m = Math.max(m, r.p)}));
+  return {p:Math.max(lo, interpBy(M, r => r.x, v)), est:true, red:1, calc:1};
+}
+// столы, лавки: в красном их нет — отношение плиты 100×50×5 (цветная / габбро)
+const redK = () => { const g = P.plates.find(e => e.l === 100 && e.w === 50 && e.t === 5) || P.plates[0], q = redPrice('flat', [g.l, g.w, g.t], g.p); return q.p / g.p; };
+const smallK = s => s.cv ? redK() : s.k;
+const barPrice = (d, p, s) => s.cv ? redPrice('bar', d) : {p:p * s.k, est:!!s.est};
 function bigStone(kind, key, raw, s) {
-  const ex = ((P.stoneExact || {})[s.pid || s.id] || {})[kind]; if (ex && ex[key] != null) return {p:ex[key], est:false};
+  if (s.cv) {
+    if (kind === 'fb') { const sk = raw.sk || []; return {p:sk.reduce((a, k) => a + redPrice('stick', [k.l, k.h, k.t]).p, 0), est:true, red:1, calc:1}; }
+    const q = redPrice(kind === 'base' ? 'bar' : 'flat', raw.d || key.split('x').map(Number), raw.n ? raw.p / raw.n : raw.p); return raw.n ? Object.assign(q, {p:q.p * raw.n}) : q;
+  }
   const kb = s.kb || s.k; return {p:raw.p * kb, est:raw.est || !!s.est || (!!s.kb && kb !== 1)};
 }
 function pylonPrice(h, w, s) {
-  const T = P.pylons || [], e = T.find(r => r[0] === h && r[1] === w), inStone = (s.pid || s.id) === 'ua_leznik' || s.id === 'ua_pokost';
-  const p = e ? e[3] : interpBy(T.map(r => ({x:r[0] * r[1], p:r[3]})), r => r.x, h * w);
-  return inStone ? {p, est:!e} : {p:p * (s.kb || s.k) / 3.5, est:true};
+  const T = P.pylons || [], e = T.find(r => r[0] === h && r[1] === w), u = e || upTo(T.map(r => ({h:r[0], w:r[1], p:r[3]})), r => r.h >= h && r.w >= w);
+  const p = e ? e[3] : u ? u.p : interpBy(T.map(r => ({x:r[0] * r[1], p:r[3]})), r => r.x, h * w);
+  if (s.cv) return e ? {p, est:false, red:1} : redPrice('flat', [h, w, 8]);
+  return {p:p * (s.kb || s.k) / 3.5, est:true};
 }
-function stelaPrice(o) { const tw = SH[o.form] && SH[o.form].two; if (tw) { const w = Math.round(o.sw * tw[0] / (SH[o.form].ar * tw[1])), r = stelaRaw(w, o.sh, o.st); return {p:2 * r.p, est:r.est}; } const l = Math.max(o.sw, o.sh), s = Math.min(o.sw, o.sh); return isDbl(o.form) ? stelaRaw(s, l, o.st) : stelaRaw(o.sw, o.sh, o.st); }
+// кресты — из комплексов прайса: цветной камень и габбро
+function crossPrice(h, w, s) {
+  const T = s.cv ? P.crosses : P.crossesG, e = T.find(r => r[0] === h && r[1] === w), u = e || T.filter(r => r[0] >= h && r[1] >= w).sort((a, b) => a[3] - b[3])[0], L = T[T.length - 1];
+  return {p:u ? u[3] : L[3] * h * w / (L[0] * L[1]), est:!e};
+}
+function stelaPrice(o) { const tw = SH[o.form] && SH[o.form].two; if (tw) { const w = Math.round(o.sw * tw[0] / (SH[o.form].ar * tw[1])), r = stelaRaw(w, o.sh, o.st); return {p:2 * r.p, est:r.est, d:[o.sh, w, o.st], n:2}; } const l = Math.max(o.sw, o.sh), s = Math.min(o.sw, o.sh); return isDbl(o.form) ? stelaRaw(s, l, o.st) : stelaRaw(o.sw, o.sh, o.st); }
 // надбавка «с резн.» из прайса комплексов: разница между аркой с резьбой и простой аркой того же размера
 const CX_CARVE = {gx107:[23800, 25400], gx109:[23800, 25400], gx108:[9000, 9000], gx110:[9000, 9000], gx11:[3800, 3800], gx112:[3000, 3000], gx39:[14800, 16400]};
 function cxCarve(o) { const c = CX_CARVE[o.form] || [14800, 16400], q = SH[o.form].two ? 2 : 1; return q * c[o.sh >= 120 ? 1 : 0]; }
 function carvePrice(o) { const c = P.carve[o.form] || (isExF(o.form) ? P.exCarve : null); if (!c) return 0; const l = Math.max(o.sw, o.sh), s = Math.min(o.sw, o.sh); return c[(l >= 120 && s >= 60 && o.st >= 8) ? 1 : 0]; }
-function baseRaw(l, w, h) { const e = P.base.find(e => e.l === l && e.w === w && e.h === h); if (e) return {p:e.p, est:false}; return {p:interpBy(P.base, e => e.l*e.w*e.h, l*w*h), est:true}; }
+function baseRaw(l, w, h) { return Object.assign(baseRaw0(l, w, h), {d:[l, w, h]}); }
+function baseRaw0(l, w, h) { const e = P.base.find(e => e.l === l && e.w === w && e.h === h); if (e) return {p:e.p, est:false}; const u = upTo(P.base, e => e.l >= l && e.w >= w && e.h >= h); if (u) return {p:u.p, est:true, as:`${u.l}×${u.w}×${u.h}`}; return {p:interpBy(P.base, e => e.l*e.w*e.h, l*w*h), est:true}; }
 /* цветник = 4 палки (у «открытого» — 3). Передняя палка стоит СНАРУЖИ — во всю ширину, перед концами боковых;
    боковые — длина цветника минус передняя палка; задняя (у памятника) — между боковыми. Надгробие лежит на боковых и не закрывает переднюю */
 function fbSticks(o) {
@@ -593,15 +632,16 @@ function fbStickPrice(o) {
   for (const s of sk.slice().sort((a, b) => b.l - a.l)) { const r = stickPrice(s); p += r.p; est = est || r.est; const k = s.l + ' см' + (s.h !== 10 || s.t !== 8 ? ` ${s.h}×${s.t}` : ''); cnt[k] = (cnt[k] || 0) + 1; }
   return {p, est, sticks:'палки ' + Object.entries(cnt).map(([k, n]) => n > 1 ? `${k} ×${n}` : k).join(', ')};
 }
-function fbRaw(l, w) {
-  const a = Math.max(l, w), b = Math.min(l, w); // любой цветник собирается из 4 палок: 2 по длине + 2 по ширине
-  const T = (P.fbSticks || []).slice().sort((x, y) => x[0] - y[0]), st = len => T.find(s => s[0] >= len);
-  const sa = st(a), sb = st(b); // нестандартный цветник собирается из 4 палок 10×8 (по прайсу «части цветника»)
-  if (sa && sb) return {p:2 * sa[1] + 2 * sb[1], est:false, sticks:`палки ${sa[0]} см ×2 + ${sb[0]} см ×2`};
-  const e = P.flowerbeds.find(e => e.l === a && e.w === b); if (e) return {p:e.p, est:false};
-  return {p:interpBy(P.flowerbeds, e => e.l + e.w, a + b), est:true};
+// цветник стандартного размера — цена строки «Цветник» прайса целиком; нестандартный — из палок, но не дороже большего стандартного
+function fbPrice(o) { return Object.assign(fbPrice0(o), {sk:fbSticks(o)}); }
+function fbPrice0(o) {
+  const L = o.l - FB_PL, a = Math.max(L, o.w), b = Math.min(L, o.w); if (o.sk || (o.fh && o.fh !== FB_H)) return fbStickPrice(o);
+  const e = P.flowerbeds.find(e => Math.max(e.l, e.w) === a && Math.min(e.l, e.w) === b); if (e) return {p:e.p, est:false};
+  const u = upTo(P.flowerbeds, e => Math.max(e.l, e.w) >= a && Math.min(e.l, e.w) >= b), k = fbStickPrice(o);
+  return u && u.p <= k.p ? {p:u.p, est:true, as:`${u.l}×${u.w}`} : k;
 }
-function slabRaw(l, w, t) { const a = Math.max(l, w), b = Math.min(l, w); const e = P.plates.find(e => e.l === a && e.w === b && e.t === t); if (e) return {p:e.p, est:false}; return {p:interpBy(P.plates, e => e.l*e.w*e.t, a*b*t), est:true}; }
+function slabRaw(l, w, t) { return Object.assign(slabRaw0(l, w, t), {d:[l, w, t]}); }
+function slabRaw0(l, w, t) { const a = Math.max(l, w), b = Math.min(l, w); const e = P.plates.find(e => e.l === a && e.w === b && e.t === t); if (e) return {p:e.p, est:false}; const u = upTo(P.plates, e => e.l >= a && e.w >= b && e.t >= t); if (u) return {p:u.p, est:true, as:`${u.l}×${u.w}×${u.t}`}; return {p:interpBy(P.plates, e => e.l*e.w*e.t, a*b*t), est:true}; }
 const formTxt = f => (SH[f] || {}).cxo ? 'по форме комплекса' : isCross(f) ? crossName(f) : FZ(f) ? fzName(f).replace(/^ЧПУ\s*/, '') : fTitle(f);
 const gfxNo = d => d.cat === 'g' && d.n === 97 ? '«Ноты» (не из каталога)' : '№' + d.n;
 function gfxPrice(d) { const r = P.gfxPrice[d.cat].find(r => d.n >= r[0] && d.n <= r[1]) || P.gfxPrice[d.cat][0]; const big = d.cat === 'g' && Math.max(d.w, d.w * d.ar) > 20; return r[big ? 3 : 2]; }
@@ -612,30 +652,35 @@ function tileArea() {
   for (const o of S.objs) { if (o.type === 'monument' || o.type === 'flowerbed') { const e = ext(o); a -= 4 * e.hx * e.hz; } if (o.type === 'slab' && !inFlowerbed(o)) { const e = ext(o); a -= 4 * e.hx * e.hz; } }
   return Math.max(0, a) / 10000;
 }
+const cleanN = n => n.replace(/ — Комплекс (№|К|со стр).*$/, '').replace(/ \((цена как за [^)]*|в прайсе нет, расчёт по красным строкам)\)/, ''); // для клиента: без служебных пометок
 function objItems(o) {
   const out = [];
+  const ask = n => out.push({n:n + ' — цена по запросу', p:0, est:true}), as = (q, z) => { const x = z && z.red ? z : z && !z.est ? {} : q; return x.as ? ` (цена как за ${x.as})` : x.calc ? ' (в прайсе нет, расчёт по красным строкам)' : ''; };
   const add = (n, p, est) => { if (p > 0) out.push({n, p:est ? Math.round(p / 10) * 10 : p, est:!!est}); };   // ориентировочные цены — без копеечной точности
   const ps = (f = 'stone') => partStone(o, f);
   switch (o.type) {
     case 'monument': {
       const s1 = ps('stS'), r = stelaPrice(o);
       if (NM(o.form)) { const np = (P.nmPrice || {})[o.form] || 0; add(`${nmTitle(o.form)}, ${isDbl(o.form) ? o.sw + '×' + o.sh : o.sh + '×' + o.sw}×${o.st} см${np ? '' : ' — цена по запросу'}`, np, !np); }
-      else add(`${FZ(o.form) ? 'Стела под фрезеровку ' + fzName(o.form) : /^k/.test(o.form) ? crossName(o.form) : GEN[o.form] ? 'Стела «' + GEN[o.form].name.toLowerCase() + '»' : isExF(o.form) ? 'Стела ' + exName(o.form).toLowerCase() : 'Стела №' + o.form}, ${isDbl(o.form) ? o.sw + '×' + o.sh : o.sh + '×' + o.sw}×${o.st} см, ${s1.n.toLowerCase()}`, ...(q => [q.p, q.est || /^k/.test(o.form)])(bigStone('stela', `${o.sh}x${o.sw}x${o.st}`, r, s1)));
-      if (NM(o.form)) {} else if (FZ(o.form)) { const fp = fzPrice(o.form), fn = SH[o.form].fzn ? `3D-модель «${SH[o.form].fzn}»` : `модель №${SH[o.form].fz}`; if (fp > 0) add(`Фрезерная работа (ЧПУ), ${fn}${P.frezMode === 'opt' ? ' (опт)' : ''}`, fp); else out.push({n:`Фрезерная работа (ЧПУ), ${fn} — цена по запросу`, p:0, est:true}); } else if (GEN[o.form] && GEN[o.form].cxo) { const c = cxCarve(o); if (c > 0) add('Резьба контура стелы (по прайсу комплексов)', c, true); } else if (GEN[o.form]) add(`Фигурная резка: ${GEN[o.form].name.toLowerCase()}`, genCut(o.form), true); else if (o.form === 'k0') add('Резьба: православный крест (IC XC, рельеф)', carvePrice(o), true); else if (isExF(o.form)) add(`Фигурная резка и резьба: ${exName(o.form).toLowerCase()}`, carvePrice(o), true); else add(`Художественная резьба, модель №${o.form}`, carvePrice(o));
-      if (isDbl(o.form) && !NM(o.form) && !FZ(o.form) && !SH[o.form].two) add('Двойная горизонтальная стела', P.doubleSurcharge, true);
+      else add(`${FZ(o.form) ? 'Стела под фрезеровку ' + fzName(o.form) : /^k/.test(o.form) ? crossName(o.form) : GEN[o.form] ? 'Стела «' + GEN[o.form].name.toLowerCase() + '»' : isExF(o.form) ? 'Стела ' + exName(o.form).toLowerCase() : 'Стела №' + o.form}, ${isDbl(o.form) ? o.sw + '×' + o.sh : o.sh + '×' + o.sw}×${o.st} см, ${s1.n.toLowerCase()}${as(r, bigStone('stela', `${o.sh}x${o.sw}x${o.st}`, r, s1))}`, ...(q => [q.p, q.est])(bigStone('stela', `${o.sh}x${o.sw}x${o.st}`, r, s1)));
+      if (NM(o.form)) {} else if (FZ(o.form)) { const fp = fzPrice(o.form), fn = SH[o.form].fzn ? `3D-модель «${SH[o.form].fzn}»` : `модель №${SH[o.form].fz}`; if (fp > 0) add(`Фрезерная работа (ЧПУ), ${fn}${P.frezMode === 'opt' ? ' (опт)' : ''}`, fp); else out.push({n:`Фрезерная работа (ЧПУ), ${fn} — цена по запросу`, p:0, est:true}); } else if (GEN[o.form] && GEN[o.form].cxo) { const c = cxCarve(o); if (c > 0) add('Резьба контура стелы (по прайсу комплексов)', c, true); } else if (GEN[o.form]) { const gc = genCut(o.form); if (gc > 0) add(`Фигурная резка: ${GEN[o.form].name.toLowerCase()}`, gc, true); else if (GEN[o.form].cx >= 1.5) ask(`Фигурный контур: ${GEN[o.form].name.toLowerCase()}`); } else if (o.form === 'k0') { const cp = carvePrice(o); if (cp > 0) add('Резьба: православный крест (IC XC, рельеф)', cp); else ask('Резьба: православный крест (IC XC, рельеф)'); } else if (isExF(o.form)) add(`Фигурная резка и резьба: ${exName(o.form).toLowerCase()}`, carvePrice(o), true); else add(`Художественная резьба, модель №${o.form}`, carvePrice(o));
+      if (P.doubleSurcharge > 0 && isDbl(o.form) && !NM(o.form) && !FZ(o.form) && !SH[o.form].two) add('Двойная горизонтальная стела', P.doubleSurcharge);
       if (o.polS) add('Полировка фасок стелы', P.polish.stela);
-      if (o.cut) add(`Прорезь насквозь: ${tOf(CUT_T, o.cut)[1].toLowerCase()}`, P.cutHole, true);
-      if (o.baseOn) { const s2 = ps('stB'), b = baseRaw(o.bl, o.bw, o.bh), bt = tOf(BASE_T, o.btype); add(`Подставка «${bt[1].toLowerCase()}» ${o.bl}×${o.bw}×${o.bh} см, ${s2.n.toLowerCase()}`, ...(q => [q.p * (1 + bt[2]), q.est || bt[2] !== 0])(bigStone('base', `${o.bl}x${o.bw}x${o.bh}`, b, s2))); if (o.polB) add('Полировка фасок подставки', P.polish.base); if (o.shelf) { const s3 = stoneOf(o.shelf), sb = slabRaw(o.bl + 12, o.bw + 10, 5); add(`Полка-плита на подставку ${o.bl + 12}×${o.bw + 10}×5 см, ${s3.n.toLowerCase()}`, sb.p * s3.k, true); } }
+      if (o.cut) { const cn = `Прорезь насквозь: ${tOf(CUT_T, o.cut)[1].toLowerCase()}`; if (P.cutHole > 0) add(cn, P.cutHole); else ask(cn); }
+      if (o.baseOn) { const s2 = ps('stB'), b = baseRaw(o.bl, o.bw, o.bh), bt = tOf(BASE_T, o.btype); add(`Подставка «${bt[1].toLowerCase()}» ${o.bl}×${o.bw}×${o.bh} см, ${s2.n.toLowerCase()}${as(b, bigStone('base', `${o.bl}x${o.bw}x${o.bh}`, b, s2))}`, ...(q => [q.p * (1 + bt[2]), q.est || bt[2] !== 0])(bigStone('base', `${o.bl}x${o.bw}x${o.bh}`, b, s2))); if (o.btype !== 'flat' && !bt[2]) ask(`Форма подставки «${bt[1].toLowerCase()}»`); if (o.polB) add('Полировка фасок подставки', P.polish.base); if (o.shelf) { const s3 = stoneOf(o.shelf), sb = slabRaw(o.bl + 12, o.bw + 10, 5); add(`Полка-плита на подставку ${o.bl + 12}×${o.bw + 10}×5 см, ${s3.n.toLowerCase()}`, bigStone('slab', '', sb, s3).p, true); } }
       break; }
-    case 'flowerbed': { const s = ps(), round = o.ftype === 'round' || o.ftype === 'arch', r = round ? fbRaw(o.l, o.w) : fbStickPrice(o), ft = tOf(FB_T, o.ftype), hk = round ? (o.fh || 10) / 10 : 1; add(`Цветник «${ft[1].toLowerCase()}» ${fbDim(o)}${r.sticks ? ' (' + r.sticks + ')' : ''}${hk !== 1 ? ', высота ' + o.fh + ' см' : ''}, ${s.n.toLowerCase()}`, ...(q => [q.p * (1 + ft[2]) * hk, q.est || ft[2] !== 0 || hk !== 1])(bigStone('fb', `${Math.max(o.l, o.w)}x${Math.min(o.l, o.w)}`, r, s))); if (o.ftype === 'posts') add('Угловые столбики (кубик 20/20/20), 4 шт.', 4 * P.cubes[1].p * s.k, s.est); if (o.pol) add('Полировка фасок цветника', P.polish.flowerbed); break; }
-    case 'slab': { const s = ps(), r = slabRaw(o.l, o.w, o.t), st = tOf(SLAB_T, o.stype); if (isDeco(o.stype)) { add(`Декоративная плита ${DECO[o.stype].replace('Декоративная ', '').toLowerCase()} ${o.l}×${o.w}×${o.t} см, ${s.n.toLowerCase()}`, bigStone('slab', '', r, s).p * decoCover(o.stype) * (P.decoK || 1.25), true); if (o.pol) add('Полировка фасок плиты', P.polish.slab); break; } add(`Надгробие «${st[1].toLowerCase()}» ${o.l}×${o.w}×${o.t} см, ${s.n.toLowerCase()}`, ...(q => [q.p * (1 + st[2]), q.est || st[2] !== 0])(bigStone('slab', `${Math.max(o.l, o.w)}x${Math.min(o.l, o.w)}x${o.t}`, r, s))); if (o.pol) add('Полировка фасок плиты', P.polish.slab); break; }
-    case 'vase': { const v = P.vases[o.v]; if (o.free) out.push({n:`${v.n}, ${ps().n.toLowerCase()} — как на фото, цены в прайсе комплекса нет`, p:0, est:true}); else add(v.n, v.p); if (o.ped) add('Постамент под вазу (кубик 20/20/20)', P.cubes[1].p * ps().k, ps().est); break; }
+    case 'flowerbed': { const s = ps(), r = fbPrice(o), ft = tOf(FB_T, o.ftype), key = `${Math.max(o.l - FB_PL, o.w)}x${Math.min(o.l - FB_PL, o.w)}`;
+      add(`Цветник «${ft[1].toLowerCase()}» ${fbDim(o)}${r.sticks && !s.cv ? ' (' + r.sticks + ')' : ''}${o.fh && o.fh !== FB_H ? ', высота ' + o.fh + ' см' : ''}, ${s.n.toLowerCase()}${as(r, bigStone('fb', key, r, s))}`, ...(q => [q.p * (1 + ft[2]), q.est || ft[2] !== 0])(bigStone('fb', key, r, s)));
+      if (['chamfer', 'round', 'arch'].includes(o.ftype) && !ft[2]) ask(`Форма цветника «${ft[1].toLowerCase()}»`);
+      if (o.ftype === 'posts') { const q = barPrice([20, 20, 20], P.cubes[1].p, s); add('Угловые столбики (кубик 20/20/20), 4 шт.', 4 * q.p, q.est); }; if (o.pol) add('Полировка фасок цветника', P.polish.flowerbed); break; }
+    case 'slab': { const s = ps(), r = slabRaw(o.l, o.w, o.t), st = tOf(SLAB_T, o.stype); if (isDeco(o.stype)) { add(`Декоративная плита ${DECO[o.stype].replace('Декоративная ', '').toLowerCase()} ${o.l}×${o.w}×${o.t} см, ${s.n.toLowerCase()}`, bigStone('slab', '', r, s).p * (P.decoK || 1), true); if (!(P.decoK > 1)) ask('Рисунок декоративной плиты'); if (o.pol) add('Полировка фасок плиты', P.polish.slab); break; } add(`Надгробие «${st[1].toLowerCase()}» ${o.l}×${o.w}×${o.t} см, ${s.n.toLowerCase()}${as(r, bigStone('slab', `${Math.max(o.l, o.w)}x${Math.min(o.l, o.w)}x${o.t}`, r, s))}`, ...(q => [q.p * (1 + st[2]), q.est || st[2] !== 0])(bigStone('slab', `${Math.max(o.l, o.w)}x${Math.min(o.l, o.w)}x${o.t}`, r, s))); if (o.stype !== 'flat' && !st[2]) ask(`Форма плиты «${st[1].toLowerCase()}»`); if (o.pol) add('Полировка фасок плиты', P.polish.slab); break; }
+    case 'vase': { const v = P.vases[o.v]; if (o.free) out.push({n:`${v.n}, ${ps().n.toLowerCase()} — как на фото, цены в прайсе комплекса нет`, p:0, est:true}); else add(v.n, v.p); if (o.ped) { const q = barPrice([20, 20, 20], P.cubes[1].p, ps()); add('Постамент под вазу (кубик 20/20/20)', q.p, q.est); } break; }
     case 'lamp': { const v = P.lamps[o.v]; add(v.n, v.p); break; }
-    case 'cube': { const s = ps(), v = P.cubes[o.v]; add(`Кубик ${v.s}`, v.p * s.k, s.est); break; }
-    case 'book': { const s = ps(), v = P.books[o.v]; add(v.n, v.p * s.k, s.est); break; }
-    case 'table': { const s = ps(), v = P.tables[o.v]; add(`${v.n}${o.pol ? ', полир. фаска' : ', техн. фаска'}`, v.p[o.pol ? 1 : 0] * s.k, s.est); if (tStyle(o) !== 'rect') add(tStyle(o) === 'round' ? 'Круглая столешница, точёная ножка' : 'Точёные ножки стола', P.fancyLeg.table * (tStyle(o) === 'bal' && (v.two || v.l >= 80) ? 2 : 1), true); break; }
-    case 'arch': archItems(o, add, ps()); break;
-    case 'bench': { if (tStyle(o) === 'wood') { const mv = P.metalBench[o.v] || P.metalBench[0]; add(`Скамья: деревянное сиденье на стальных опорах, ${mv.l} см`, Math.round(mv.p * 0.55), true); break; } if (tStyle(o) === 'metal') { const mv = P.metalBench[o.v] || P.metalBench[0]; add(mv.n, mv.p, true); break; } const s = ps(), v = P.benches[o.v]; add(`${v.n}${o.pol ? ', полир. фаска' : ', техн. фаска'}`, v.p[o.pol ? 1 : 0] * s.k, s.est); if (tStyle(o) !== 'slab') add(tStyle(o) === 'arc' ? 'Полукруглая лавка на точёных ножках' : 'Точёные ножки лавки', tStyle(o) === 'arc' ? v.p[o.pol ? 1 : 0] * s.k * ((P.arcBenchK || 1.4) - 1) + P.fancyLeg.bench * 3 : P.fancyLeg.bench * 2, true); break; }
+    case 'cube': { const s = ps(), v = P.cubes[o.v]; const q = barPrice(cxDims(v.s), v.p, s); add(`Кубик ${v.s}`, q.p, q.est); break; }
+    case 'book': { const s = ps(), v = P.books[o.v]; const q = s.cv ? redPrice('flat', [v.l, v.w, 5], v.p) : {p:v.p * s.k, est:s.est}; add(v.n + as({}, q), q.p, q.est); break; }
+    case 'table': { const s = ps(), v = P.tables[o.v]; add(`${v.n}${o.pol ? ', полир. фаска' : ', техн. фаска'}`, v.p[o.pol ? 1 : 0] * smallK(s), s.est); if (tStyle(o) !== 'rect') add(tStyle(o) === 'round' ? 'Круглая столешница, точёная ножка' : 'Точёные ножки стола', P.fancyLeg.table * (tStyle(o) === 'bal' && (v.two || v.l >= 80) ? 2 : 1)); break; }
+    case 'arch': archItems(o, add, ps(), ask); break;
+    case 'bench': { if (tStyle(o) === 'wood') { const mv = P.metalBench[o.v] || P.metalBench[0]; ask(`Скамья: деревянное сиденье на стальных опорах, ${mv.l} см`); break; } if (tStyle(o) === 'metal') { const mv = P.metalBench[o.v] || P.metalBench[0]; if (mv.p > 0) add(mv.n, mv.p); else ask(mv.n); break; } const s = ps(), v = P.benches[o.v]; add(`${v.n}${o.pol ? ', полир. фаска' : ', техн. фаска'}`, v.p[o.pol ? 1 : 0] * smallK(s), s.est); if (tStyle(o) !== 'slab') add(tStyle(o) === 'arc' ? 'Полукруглая лавка на точёных ножках' : 'Точёные ножки лавки', P.fancyLeg.bench * (tStyle(o) === 'arc' ? 3 : 2)); if (tStyle(o) === 'arc') ask('Полукруглое сиденье лавки'); break; }
   }
   return out;
 }
@@ -665,6 +710,15 @@ function cxSigs() { const g = {}; for (const o of S.objs) for (const it of objIt
 const cxCur = () => { const c = S.cx && CX.find(x => x.id === S.cx.id); return c && c.vars[S.cx.vi] ? {C:c, V:c.vars[S.cx.vi]} : null; };
 function cxLinesByCat(V) { const st = {}, r = {}; V.lines.forEach((l, i) => { const c = cxLineCat(l[0], i, st); (r[c] = r[c] || []).push(l); }); return r; }
 const cxDims = sz => String(sz).split(/[\/хx×]/).map(Number).filter(n => n > 0);
+// строки «Набор» и «Двойники» прайса: [высота, ширина, толщина, цена, двойник]
+const SETS = [[60, 40, 8, 39700], [80, 40, 5, 37900], [80, 40, 8, 44800], [90, 45, 8, 47000], [100, 50, 5, 43000], [100, 50, 8, 52200], [110, 50, 8, 56350], [100, 60, 8, 63300], [120, 50, 8, 62000], [120, 60, 8, 68600], [100, 50, 5, 50000, 1], [100, 50, 8, 59200, 1], [120, 60, 8, 75100, 1]];
+let setOpen = false;
+function applySet(i, port) {
+  const [h, w, t, , d] = SETS[i];
+  applyConfig({form:d ? 'gh1' : 'g1', size:d ? [h, w, t] : [w, h, t], fb:[{lenMode:'std', fill:'soil'}], pw:d ? 240 : 200, pd:d ? 240 : 230}, true);
+  const m = mon(); S.decals = port ? (d ? [{id:uid++, kind:'portrait', cx:m.sw * 0.27, cy:m.sh * 0.52, w:Math.round(m.sh * 0.5), h:Math.round(m.sh * 0.65), rot:0, shape:'oval', pt:'portrait', src:null}, {id:uid++, kind:'text', role:'metrika', text:DEF_TXT[2], font:'Forum', fs:6, cx:m.sw * 0.68, cy:m.sh * 0.52, rot:0, cut:false}] : defaultDecals(m)) : [];
+  S.back = []; delete S.decNone; S.dl = {w:m.sw, h:m.sh, dbl:isDbl(m.form), form:m.form}; fitAll(); commit(); setView('cx');
+}
 function applyComplex(id, vi) {
   const C = CX.find(x => x.id === id), mk = C && (window.CXB || {})[id]; if (!mk) return; const V = C.vars[vi] || C.vars[0], ix = C.vars.indexOf(V), B = mk(ix), L = cxLinesByCat(V);
   applyConfig({form:B.form, size:B.size, fb:[], pw:B.beds && B.beds.length > 1 ? 280 : 200, pd:240}, true);
@@ -694,7 +748,7 @@ function priceItems() {
   const cx = cxCur(), cxL = cx ? cxLinesByCat(cx.V) : null, cxNow = cx ? cxSigs() : null, keep = c => !cx || !cxL[c] || cxNow[c] !== S.cx.sig[c]; // keep = считать по деталям
   for (const o of S.objs) G(o.type === 'arch' ? (o.kind === 'balustrade' ? 'Благоустройство' : 'Памятник') : gOf[o.type] || 'Декор').push(...objItems(o).filter(it => keep(itemCat(o, it))));
   if (cx) for (const c in cxL) if (c === 'extra' || !keep(c)) G(CX_G[c] || 'Памятник').push(...cxL[c].map(l => ({n:`${l[0]}${l[1] ? ' ' + l[1] + (/х/.test(l[1]) || /^\d+$/.test(l[1]) ? ' см' : ' см') : ''} — ${cx.C.name}`, p:l[2], cx:1})));
-  if (S.fence.on) { const tp = S.fence.type || 'posts', n = fencePosts(), p = P.posts[S.fence.post] || P.posts[0], s = partStone(S.fence); G('Благоустройство').push({n:`Ограда: ${p.n.toLowerCase()}, ${n} шт.`, p:n * p.p * s.k, est:!!s.est}); if (S.fence.ball || ['o2', 'o3', 'o4'].includes(tp)) G('Благоустройство').push({n:`Шары на столбики, ${n} шт.`, p:n * P.ball}); if (tp !== 'posts') { const L = fenceLen(), ft = FENCE_T.find(t => t[0] === tp); G('Благоустройство').push({n:`${ft[1]}, ${L.toFixed(1).replace('.', ',')} пог. м`, p:L * ((P.fenceM || {})[tp] || 8000), est:true}); } }
+  if (S.fence.on) { const tp = S.fence.type || 'posts', n = fencePosts(), p = P.posts[S.fence.post] || P.posts[0], s = partStone(S.fence); G('Благоустройство').push({n:`Ограда: ${p.n.toLowerCase()}, ${n} шт.`, p:n * (s.cv ? redPrice('bar', [p.h, 12, 12]).p : p.p * s.k), est:!!s.est}); if (S.fence.ball || ['o2', 'o3', 'o4'].includes(tp)) G('Благоустройство').push({n:`Шары на столбики, ${n} шт.`, p:n * P.ball}); if (tp !== 'posts') { const L = fenceLen(), ft = FENCE_T.find(t => t[0] === tp); const fm = +(P.fenceM || {})[tp] || 0; G('Благоустройство').push({n:`${ft[1]}, ${L.toFixed(1).replace('.', ',')} пог. м${fm ? '' : ' — цена по запросу'}`, p:L * fm, est:true}); } }
   if (S.mplate && S.mplate !== 'none') G('Благоустройство').push({n:`Плиты установочные 2 шт. (${MP_W}×${MP_D}×${MP_H} см, рисунок «${S.mplate === 'brick' ? 'кирпич' : 'плитка'}»)`, p:P.mountPlate || 0});
   if (S.surface === 'tiles') { const a = tileArea(); G('Благоустройство').push({n:`Плитка (Индия), ${a.toFixed(2).replace('.', ',')} м²`, p:a * P.tileM2}); }
   const E = G('Оформление');
@@ -746,7 +800,7 @@ function outside(o) { const e = ext(o), W = S.plot.w/2, D = S.plot.d/2; return e
 /* ---------------- images & stone faces ---------------- */
 const imgs = {};
 let composeQueued = false;
-const ASSET_V = '20261224e';
+const ASSET_V = '20261225b';
 /* фрезерные стелы ЧПУ: текстуры (fzx*), карты высот (fzh*) и миниатюры (fzt*) лежат в общих листах, картинка модели вырезается из листа */
 const FZA = window.FZA || {}, FZP = {t:'fzx', h:'fzh', s:'fzt'}, fzSheets = {}, fzURL = {}, fzWait = {};
 const fzKey = (k, f) => k + ':' + f, fzFile = (k, r) => 'forms/' + (typeof r[0] === 'string' ? r[0] : FZP[k] + r[0]) + '.webp';
@@ -1676,7 +1730,7 @@ function applyPreset(id) {
   const dbl = ['p5', 'p6', 'p7', 'p8'].includes(id);
   S.plot = dbl ? {w:300, d:230} : {w:180, d:230}; S.surface = 'paving'; S.podium = 0; S.env = !dbl || id === 'p7' ? S.env : S.env;
   m.z = -S.plot.d / 2 + 25;
-  const fb = (e = {}) => S.objs.push(Object.assign({id:uid++, type:'flowerbed', ftype:'classic', fh:10, x:0, z:0, rot:0, w:60, l:97, auto:true, lenMode:'97', attach:true, fill:'grass', pol:false, stone:null}, e));
+  const fb = (e = {}) => S.objs.push(Object.assign({id:uid++, type:'flowerbed', ftype:'classic', fh:10, x:0, z:0, rot:0, w:60, l:108, auto:true, lenMode:'std', attach:true, fill:'grass', pol:false, stone:null}, e));
   const slab = (e = {}) => S.objs.push(Object.assign({id:uid++, type:'slab', stype:'flat', w:60, l:100, t:5, auto:true, mode:'cover', attach:true, x:0, z:0, rot:0, pol:false, stone:null}, e));
   const put = o => S.objs.push(Object.assign({id:uid++, rot:0, stone:null, pol:false, fancy:false, v:0}, o));
   if (!dbl) { // стр. 1 каталога: прямая стела без оформления на цоколе, брусчатка на плите
@@ -2052,12 +2106,20 @@ const sumOf = items => items.reduce((a, i) => a + i.p, 0);
 const isPol = i => /^Полировка фасок/.test(i.n);
 const priceIf = (o, ch) => sumOf(objItems(Object.assign({}, o, ch)).filter(i => !isPol(i)));
 const partIf = (m, ch, cat) => { const q = Object.assign({}, m, ch, {cxSt:null}); return sumOf(objItems(q).filter(i => !isPol(i) && itemCat(q, i) === cat && !/^Прорезь/.test(i.n))); };
-const FB_NEW = {type:'flowerbed', ftype:'classic', fh:10, w:60, l:97 + FB_PL, stone:null}, SLAB_NEW = {type:'slab', stype:'flat', mode:'cover', w:50, l:100, t:5, stone:null};
+const FB_NEW = {type:'flowerbed', ftype:'classic', fh:10, w:60, l:100 + FB_PL, stone:null}, SLAB_NEW = {type:'slab', stype:'flat', mode:'cover', w:50, l:100, t:5, stone:null};
+// фрезерная модель ставится на стелу из прайса: берём размер с самой близкой пропорцией (высота 100–130), толщина 8 (или 10)
+const fzSizes = {};
+function fzSize(f) {
+  if (fzSizes[f]) return fzSizes[f]; const z = SH[f].sz, w = z[0], h = z[1], land = w > h, ar = SH[f].ar || w / h, a = Math.min(ar, 1 / ar), H0 = Math.max(w, h) >= 112 ? 120 : 100; let best = null;
+  for (const e of P.stela) { if (e.t < 8 || e.h < 100 || e.h > 150) continue; const d = Math.abs(Math.log(e.w / e.h / a)), c = d + 0.45 * Math.abs(Math.log(e.h / H0)) + (e.t > 8 ? 0.04 : 0); if (d < 0.1 && (!best || c < best.c)) best = {c, d, e}; }
+  if (best) { const e = best.e; return fzSizes[f] = land ? [e.h, e.w, e.t] : [e.w, e.h, e.t]; }
+  const k = Math.min(1, 80 / Math.min(w, h), 120 / Math.max(w, h)); return fzSizes[f] = [Math.round(w * k), Math.round(h * k), 8]; // почти квадратные: в прайсе такой пропорции нет
+}
 function formSize(m, f) { // размер, который получит стела при выборе формы
   const was = isDbl(m.form), wasK = /^k/.test(m.form), r = {sw:m.sw, sh:m.sh, st:m.st};
   if (NM(f)) { const z = SH[f].sz; Object.assign(r, {sw:z[0], sh:z[1], st:z[2]}); }
-  else if (FZ(f)) { const z = SH[f].sz; Object.assign(r, {sw:z[0], sh:z[1], st:SH[f].cnc ? clamp(Math.round(SH[f].cnc.mm[2] / 10), 5, 20) : m.st || 5}); }
-  else if (f === 'k0') Object.assign(r, {sw:70, sh:100, st:12});
+  else if (FZ(f)) { const z = fzSize(f); Object.assign(r, {sw:z[0], sh:z[1], st:z[2]}); }
+  else if (f === 'k0') Object.assign(r, {sw:70, sh:120, st:10});
   else if (isExF(f) && !isDbl(f)) Object.assign(r, {sh:110, sw:Math.round(Math.min(80, Math.max(45, 110 * SH[f].ar)) / 5) * 5, st:8});
   else if (/^k/.test(f) && !wasK) Object.assign(r, {sw:60, sh:120, st:8}); else if (!/^k/.test(f) && wasK && !isDbl(f)) Object.assign(r, {sw:50, sh:100, st:5});
   if (isDbl(f) !== was && !NM(f) && !FZ(f)) Object.assign(r, isDbl(f) ? {sw:100, sh:50, st:5} : {sw:50, sh:100, st:5});
@@ -2083,18 +2145,18 @@ function baseCard(o) {
   <div class="row">${nIn(o, 'bl', 'Длина', o.bl, 20, 300)}${nIn(o, 'bw', 'Ширина', o.bw, 10, 100)}${nIn(o, 'bh', 'Высота', o.bh, 5, 60)}</div>
   ${stoneSel(o, 'stB')}${chk(o, 'polB', `Полировка фасок (+${rub(P.polish.base)})`, o.polB)}` : ''}</section>`;
 }
-function fbPresetPrice(o, f) { const sd = FB_STD.find(s => FB_ALIAS[`${s[0]}x${s[1]}`] === `${f.l}x${f.w}`); return priceIf(o, sd ? {l:sd[0] + FB_PL, w:sd[1], sk:null} : {l:f.l + FB_PL, w:f.w, sk:null}); }
+function fbPresetPrice(o, f) { return priceIf(o, {l:f.l + FB_PL, w:f.w, sk:null, fh:FB_H}); }
 function fbCard(o) {
-  const k = partStone(o).k, ln = o.l - FB_PL, key = `${Math.max(ln, o.w)}x${Math.min(ln, o.w)}`, std = P.flowerbeds.some(f => `${f.l}x${f.w}` === key) || key === '100x60' || !!FB_ALIAS[key] || FB_STD.some(s => `${s[0]}x${s[1]}` === key);
-  return `<section class="card"><div class="ch"><div><b>Цветник</b><small>${fbDim(o)}, балка 10×8 см</small></div><em>${priceTxt(objItems(o))}</em></div>
+  const ln = o.l - FB_PL, key = `${Math.max(ln, o.w)}x${Math.min(ln, o.w)}`, std = !o.sk && P.flowerbeds.some(f => `${f.l}x${f.w}` === key), whole = std && (o.fh || FB_H) === FB_H;
+  return `<section class="card"><div class="ch"><div><b>Цветник</b><small>${fbDim(o)}, палка 10×8 см${o.sk ? '' : `; снаружи с передней палкой ${o.l}×${o.w}`}</small></div><em>${priceTxt(objItems(o))}</em></div>
   <div class="row2"><label class="f">Тип<select data-o="${o.id}" data-f="ftype">${optSel(FB_T.map(t => [t[0], t[1]]), o.ftype)}</select></label><label class="f">Высота балки<select data-o="${o.id}" data-f="fh">${optSel([[10, '10 см'], [15, '15 см'], [20, '20 см']], o.fh || 10)}</select></label></div>
   ${chk(o, 'auto', 'Ширина по подставке автоматически', o.auto)}
-  <label class="f">Длина<select data-o="${o.id}" data-f="lenMode">${optSel(FB_STD.map(s => [String(s[0]), `${s[0]}×${s[1]} — под плиту ${s[2]}×${s[3]}`]).concat([['plot', 'До края участка'], ['custom', 'Своя']]), o.auto ? normLen(o.lenMode) : 'custom')}</select></label>
-  <label class="f">Размер по прайсу<select data-o="${o.id}" data-f="fbPreset">${std ? '' : '<option value="">Свой размер</option>'}${optSel(P.flowerbeds.map(f => [`${f.l}x${f.w}`, `${f.l}×${f.w} — ${rub(fbPresetPrice(o, f))}`]), std ? (key === '100x60' ? '100x50' : key) : '')}</select></label>
-  <div class="row2">${nIn(o, 'l', 'Длина с передней палкой, см', o.l, 30, 300)}${nIn(o, 'w', 'Ширина, см', o.w, 30, 300)}</div>
+  <label class="f">Длина<select data-o="${o.id}" data-f="lenMode">${optSel([['std', 'По стеле, как в наборе прайса']].concat(FB_STD.map(s => [String(s[0]), `${s[0]}×${s[1]} — под плиту ${s[2]}×${s[3]}`])).concat([['plot', 'До края участка'], ['custom', 'Своя']]), o.auto ? normLen(o.lenMode) : 'custom')}</select></label>
+  <label class="f">Размер по прайсу<select data-o="${o.id}" data-f="fbPreset">${std ? '' : '<option value="">Свой размер</option>'}${optSel(P.flowerbeds.map(f => [`${f.l}x${f.w}`, `${f.l}×${f.w} — ${rub(fbPresetPrice(o, f))}`]), std ? key : '')}</select></label>
+  <div class="row2">${nIn(o, 'fl', 'Длина, см', o.l - FB_PL, 30, 300)}${nIn(o, 'w', 'Ширина, см', o.w, 30, 300)}</div>
   ${o.ftype === 'round' || o.ftype === 'arch' ? '' : `<div class="skt"><div class="skh"><b>Палки цветника</b>${o.sk ? `<button class="lnk" data-skreset="${o.id}">↺ по размеру цветника</button>` : '<small>считаются по размеру цветника</small>'}</div>
-  <table><tr><th></th><th>Длина</th><th>Высота</th><th>Толщ.</th><th>Цена</th></tr>${fbSticks(o).map((s, i) => { const r = stickPrice(s); return `<tr><td>${esc(s.n)}</td>${['l', 'h', 't'].map(k => `<td><input type="number" inputmode="decimal" min="3" max="300" data-o="${o.id}" data-f="sk.${i}.${k}" value="${s[k]}"></td>`).join('')}<td>${rub(r.p * partStone(o).k)}${r.est ? '*' : ''}</td></tr>`; }).join('')}</table>
-  <small class="hint">Цена палки — по прайсу «Цветник — палки» (ближайшая длина вверх), сечение 10×8 см; другое сечение — пропорционально, со звёздочкой.</small></div>`}
+  <table><tr><th></th><th>Длина</th><th>Высота</th><th>Толщ.</th><th>Цена</th></tr>${fbSticks(o).map((s, i) => { const r = stickPrice(s); return `<tr><td>${esc(s.n)}</td>${['l', 'h', 't'].map(k => `<td><input type="number" inputmode="decimal" min="3" max="300" data-o="${o.id}" data-f="sk.${i}.${k}" value="${s[k]}"></td>`).join('')}<td>${whole ? '—' : rub(r.p * (partStone(o).kb || partStone(o).k)) + (r.est ? '*' : '')}</td></tr>`; }).join('')}</table>
+  <small class="hint">${whole ? 'Стандартный размер: в прайсе у него одна цена за весь цветник.' : 'Нестандартный размер считается из палок прайса (ближайшая длина вверх), но не дороже большего стандартного цветника.'}</small></div>`}
   <label class="f">Наполнение<select data-o="${o.id}" data-f="fill">${optSel([['soil', 'Грунт с цветами'], ['gravel', 'Мраморная крошка'], ['grass', 'Газон']], o.fill)}</select></label>
   ${chk(o, 'attach', 'Стоит вплотную к памятнику', o.attach)}${stoneSel(o, 'stone')}${chk(o, 'pol', `Полировка фасок (+${rub(P.polish.flowerbed)})`, o.pol)}
   <div class="acts"><button class="btn sm" data-del="${o.id}">Убрать цветник</button></div></section>`;
@@ -2146,6 +2208,7 @@ function posFields(o) {
   const e = ext(o);
   return `<h3>Положение на участке</h3><div class="row2">${nIn(o, 'posL', 'От левого края, см', Math.round(e.x0 + S.plot.w / 2), -50, 1000)}${nIn(o, 'posB', 'От заднего края, см', Math.round(e.z0 + S.plot.d / 2), -50, 1000)}</div>`;
 }
+const askT = t => !t[2] && !['flat', 'classic', 'open', 'posts', 'none'].includes(t[0]) ? ' + по запросу' : ''; // доплаты за форму в прайсе нет
 function typeTiles(list, cur, attr, priceFn, none) {
   const no = none ? `<button data-${attr}="none" class="${cur === 'none' ? 'on' : ''}">${ic('<path d="M22 12l36 32M58 12L22 44" stroke="#9a9a9a" stroke-width="3" fill="none"/>')}<span>Без ${none}</span></button>` : '';
   return `<div class="types">${no}${list.map(t => `<button data-${attr}="${t[0]}" class="${cur === t[0] ? 'on' : ''}">${t[3]}<span>${esc(t[1])}</span>${priceFn ? `<small>${priceFn(t)}</small>` : ''}</button>`).join('')}</div>`;
@@ -2244,6 +2307,7 @@ function renderPane() {
     const list = FORMS.filter(flt), k = partStone(m, 'stS').k;
     h = `<h2>Готовые комплексы</h2><p class="hint">Из каталога мастерской. Нажмите — и комплекс соберётся на участке, дальше любую часть можно поменять.</p><div class="presets">${PRESETS.map(([k, n]) => `<button data-preset="${k}"><img src="parts/${k}.webp" alt="" loading="lazy"><span>${n}</span></button>`).join('')}</div>
     <details class="pe" id="cxBox" style="margin-bottom:14px"${cxOpen ? ' open' : ''}><summary>Комплексы из каталога — цены по прайсу <small>${CX.length}</small></summary><p class="hint" style="margin:0 12px 8px">Цена комплекса — как в прайсе. Если поменять часть комплекса (камень, размер, вазу), цена этой части пересчитается. Стела пустая, как на фото каталога.${cxCur() && !S.decals.length ? ' <button class="lnk" data-cxdec>Добавить портрет, ФИО и даты</button>' : ''}${cxCur() ? ` Сейчас: <b>${esc(cxCur().C.name)}, ${esc(cxCur().V.lab)}</b>.` : ''}</p><div class="cxl">${CX.map(c => `<div class="cxi${S.cx && S.cx.id === c.id ? ' on' : ''}"><img src="parts/${c.ex || 'c39'}.webp" alt="" loading="lazy"><div><b>${esc(c.name)}</b><span>${c.vars.map((v, i) => `<button class="btn sm${S.cx && S.cx.id === c.id && S.cx.vi === i ? ' on' : ''}" data-cx="${c.id}" data-cxv="${i}">${esc(v.lab)} — ${rub(v.tot)}</button>`).join('')}</span></div></div>`).join('')}</div></details>
+    <details class="pe" id="setBox" style="margin-bottom:14px"${setOpen ? ' open' : ''}><summary>Наборы по прайсу <small>${SETS.length}</small></summary><p class="hint" style="margin:0 12px 8px">Стела + подставка + цветник из габбро, цена строки «Набор» прайса. «С портретом» — ещё портрет, ФИО и даты. Резьба и полировка фасок считаются отдельно.</p><div class="setl">${SETS.map(([h, w, t, p, d], i) => `<div><b>${d ? 'Двойник ' : ''}${h}×${w}×${t}</b><button class="btn sm" data-set="${i}">${rub(p)}</button><button class="btn sm" data-set="${i}" data-sp="1">с портретом ${rub(p + P.engr.portrait + P.engr.metrika)}</button></div>`).join('')}</div></details>
     ${SHOW_EX ? `<details class="pe" id="exBox" style="margin-bottom:16px"${exOpen ? ' open' : ''}><summary>Примеры работ из каталога <small>${EX.length}</small></summary><p class="hint" style="margin:0 12px 8px">Соберётся похожий комплекс из ваших элементов. Колонны, арки, киоты и порталы собираются из 3D-элементов, их цена ориентировочная.</p><div class="presets" style="margin:0 12px">${EX.map(([k, n]) => `<button data-ex="${k}"><img src="parts/${k}.webp" alt="" loading="lazy"><span>${esc(n)}</span></button>`).join('')}</div></details>` : ''}
     <h2>Стела</h2><p class="hint">${SHOW_EX ? FORMS.length : FORMS.filter(f => !isExF(f)).length} моделей из каталога. Цена — стела текущего размера с резьбой.</p>
     ${stelaCard(m)}
@@ -2254,23 +2318,23 @@ function renderPane() {
   } else if (step === 1) {
     const k = partStone(m, 'stB').k, b = baseRaw(m.bl, m.bw, m.bh);
     h = `<h2>Тумба (подставка)</h2><p class="hint">Цены — для текущего размера ${m.bl}×${m.bw}×${m.bh} см. Размер подбирается под стелу автоматически.</p>
-    ${typeTiles(BASE_T, m.baseOn ? m.btype : 'none', 'btype', t => (t[2] ? '≈ ' : '') + rub(partIf(m, {btype:t[0], baseOn:true}, 'base')), 'тумбы')}
+    ${typeTiles(BASE_T, m.baseOn ? m.btype : 'none', 'btype', t => (t[2] ? '≈ ' : '') + rub(partIf(m, {btype:t[0], baseOn:true}, 'base')) + askT(t), 'тумбы')}
     ${m.baseOn ? baseCard(m) : ''}`;
   } else if (step === 2) {
     const fb = firstFb();
-    h = `<h2>Цветник</h2><p class="hint">Ширина подстраивается под тумбу, длина — 100, 120 см или до края участка.</p>
-    ${typeTiles(FB_T, fb ? fb.ftype : 'none', 'ftype', t => (t[2] ? '≈ ' : '') + rub(priceIf(fb || FB_NEW, {ftype:t[0]})), 'цветника')}
+    h = `<h2>Цветник</h2><p class="hint">Размеры из прайса. По умолчанию как в наборе: 100×60 для стел до 110 см, 120×70 для стел от 120 см.</p>
+    ${typeTiles(FB_T, fb ? fb.ftype : 'none', 'ftype', t => (t[2] ? '≈ ' : '') + rub(priceIf(fb || FB_NEW, {ftype:t[0]})) + askT(t), 'цветника')}
     ${S.objs.filter(o => o.type === 'flowerbed').map(fbCard).join('')}${fb ? '<button class="btn" data-add3="flowerbed" style="width:100%">Добавить ещё цветник</button>' : ''}`;
   } else if (step === 3) {
     const sl = S.objs.find(o => o.type === 'slab'), fz0 = firstFb() ? slabFit(firstFb()) : null, s0 = sl || Object.assign({}, SLAB_NEW, fz0 ? {l:fz0.l, w:fz0.w} : {});
     h = `<h2>Надгробие</h2><p class="hint">Надгробная плита: форма и то, как она лежит относительно цветника.</p>
-    <h3>Форма</h3>${typeTiles(SLAB_T, sl ? sl.stype : 'none', 'stype', t => (t[2] ? '≈ ' : '') + rub(priceIf(s0, {stype:t[0]})), 'надгробия')}
-    <h3>Декоративные плиты из каталога</h3><p class="hint">Лежат на палках цветника, как на фото каталога. Размер подбирается под цветник, передняя палка открыта.</p>${typeTiles(SLAB_DECO, sl ? sl.stype : 'none', 'stype', t => '≈ ' + rub(priceIf(s0, Object.assign({stype:t[0]}, fz0 && (!sl || sl.auto) ? {l:fz0.l, w:fz0.w} : {}))), null)}
+    <h3>Форма</h3>${typeTiles(SLAB_T, sl ? sl.stype : 'none', 'stype', t => (t[2] ? '≈ ' : '') + rub(priceIf(s0, {stype:t[0]})) + askT(t), 'надгробия')}
+    <h3>Декоративные плиты из каталога</h3><p class="hint">Лежат на палках цветника, как на фото каталога. Размер подбирается под цветник, передняя палка открыта.</p>${typeTiles(SLAB_DECO, sl ? sl.stype : 'none', 'stype', t => '≈ ' + rub(priceIf(s0, Object.assign({stype:t[0]}, fz0 && (!sl || sl.auto) ? {l:fz0.l, w:fz0.w} : {}))) + (P.decoK > 1 ? '' : ' + рисунок по запросу'), null)}
     ${sl && !isDeco(sl.stype) ? `<h3>Как лежит</h3>${typeTiles(SLAB_MODE.map(t => [t[0], t[1], 0, t[2]]), sl.mode, 'smode', null, null)}` : ''}${sl ? slabCard(sl) : ''}`;
   } else if (step === 4) {
     const by = {}; P.stones.forEach(s => (by[s.c] = by[s.c] || []).push(s));
     const parts = [[m, 'stS', 'Стела'], ...(m.baseOn ? [[m, 'stB', 'Подставка']] : []), ...S.objs.filter(o => o.type === 'flowerbed' || o.type === 'slab').map(o => [o, 'stone', TYPE_NAMES[o.type]])];
-    h = `<h2>Камень</h2><p class="hint">Основной камень — для всего комплекса. Ниже можно выбрать другой камень для отдельной части.</p>` + Object.entries(by).map(([c, a]) => `<h3>${esc(c)}</h3><div class="stones">${a.map(s => `<button data-stone="${s.id}" class="${s.id === S.stone ? 'on' : ''}"><span class="sw" style="background-image:url(${granUrl(s.id)});background-size:180%"></span><span><b>${esc(s.n)}</b><small>${s.cv ? 'цветной — цены как лезник' : s.k === 1 ? 'базовая цена' : '+' + Math.round((s.k - 1) * 100) + '%'}${s.est && !s.cv ? ' · цена уточняется' : ''}</small></span></button>`).join('')}</div>`).join('')
+    h = `<h2>Камень</h2><p class="hint">Основной камень — для всего комплекса. Ниже можно выбрать другой камень для отдельной части.</p>` + Object.entries(by).map(([c, a]) => `<h3>${esc(c)}</h3><div class="stones">${a.map(s => `<button data-stone="${s.id}" class="${s.id === S.stone ? 'on' : ''}"><span class="sw" style="background-image:url(${granUrl(s.id)});background-size:180%"></span><span><b>${esc(s.n)}</b><small>${s.cv ? 'цветной — по красным строкам прайса' : s.k === 1 ? 'базовая цена' : '+' + Math.round((s.k - 1) * 100) + '%'}${s.est && !s.cv ? ' · цена уточняется' : ''}</small></span></button>`).join('')}</div>`).join('')
       + `<h3>Камень по частям</h3>${parts.map(([o, f, n]) => stoneSel(o, f, n)).join('')}${S.fence.on ? stoneSel(S.fence, 'stone', 'Ограда') : ''}`;
   } else if (step === 5) {
     h = `<h2>Участок</h2><p class="hint" style="margin-top:-4px">Размер можно ввести, выбрать ниже или потянуть мышью за край участка на сцене.</p><div class="seg" style="margin-bottom:8px;flex-wrap:wrap">${[[180, 220], [200, 250], [220, 250], [250, 250], [280, 230], [300, 300]].map(([w, d]) => `<button data-plot="${w}x${d}" class="${S.plot.w === w && S.plot.d === d ? 'on' : ''}">${w}×${d}</button>`).join('')}</div><div class="row2"><label class="f">Ширина участка, см<input type="number" data-g="pw" value="${S.plot.w}" min="80" max="600"></label><label class="f">Длина участка, см<input type="number" data-g="pd" value="${S.plot.d}" min="80" max="800"></label></div>
@@ -2362,7 +2426,8 @@ function applyField(o, f, el) {
   else if (o.type === 'arch' && ['ah', 'aw', 'ac', 'alen'].includes(f)) { const n = num(v, 0); if (f === 'ah') { o.h = Math.round(clamp(n, 30, 400)); o.auto = false; } else if (f === 'aw') { o.w = Math.round(clamp(n, isSide(o) ? 8 : 30, 400)); o.auto = false; } else if (f === 'ac') o.c = Math.round(clamp(n, 8, 60)); else o.len = Math.round(clamp(n, 40, 600)); }
   else if (o.type === 'arch' && f === 'kind') setArchKind(o, v);
   else if (f === 'basePreset') { if (!v) return; const [l, w, h] = split(v); Object.assign(o, {bl:l, bw:w, bh:h, autoBase:false}); }
-  else if (f === 'fbPreset') { if (!v) return; delete o.sk; const sd = FB_STD.find(s => FB_ALIAS[`${s[0]}x${s[1]}`] === v); if (sd) { Object.assign(o, {auto:true, lenMode:String(sd[0])}); return; } const [a, b] = split(v); Object.assign(o, {l:a + FB_PL, w:b, auto:false, lenMode:'custom'}); }
+  else if (f === 'fl') { o.l = Math.round(clamp(num(v, o.l - FB_PL), 20, 400)) + FB_PL; delete o.sk; o.lenMode = 'custom'; }
+  else if (f === 'fbPreset') { if (!v) return; delete o.sk; o.fh = FB_H; const [a, b] = split(v); Object.assign(o, {l:a + FB_PL, w:b, auto:false, lenMode:'custom'}); }
   else if (f === 'slabPreset') { if (!v) return; const [a, b, t] = split(v); Object.assign(o, {l:a, w:b, t, auto:false}); }
   else if (f === 'posL') { const e = ext(o); o.x = num(v, 0) - S.plot.w / 2 + e.hx; }
   else if (f === 'posB') { const e = ext(o); o.z = num(v, 0) - S.plot.d / 2 + e.hz; }
@@ -2401,7 +2466,7 @@ function setForm(f) {
 }
 function autoAll() {
   const m = mon(); m.autoBase = true; m.baseOn = true;
-  for (const o of S.objs) { if (o.type === 'flowerbed') { o.auto = true; o.attach = true; if (o.lenMode === 'custom') o.lenMode = '100'; } if (o.type === 'slab') { o.auto = true; o.attach = true; } }
+  for (const o of S.objs) { if (o.type === 'flowerbed') { o.auto = true; o.attach = true; if (o.lenMode === 'custom') o.lenMode = 'std'; } if (o.type === 'slab') { o.auto = true; o.attach = true; } }
   commit();
 }
 function centerComplex() { const m = mon(), f = monFoot(m); m.rot = 0; m.x = 0; m.z = Math.round(-S.plot.d / 2 + f.d / 2 + 15); commit(); }
@@ -2419,7 +2484,7 @@ function placeArch(o, m, side = -1) {
 function addObj(type, extra = {}) {
   const m = mon(), W = S.plot.w / 2, D = S.plot.d / 2, n = S.objs.filter(o => o.type === type).length;
   const o = {id:uid++, type, x:0, z:0, rot:0, v:0, pol:false, fancy:false, stone:null};
-  if (type === 'flowerbed') Object.assign(o, {ftype:'classic', fh:10, w:60, l:97, auto:true, lenMode:'97', attach:!firstFb(), fill:'soil'});
+  if (type === 'flowerbed') Object.assign(o, {ftype:'classic', fh:10, w:60, l:108, auto:true, lenMode:'std', attach:!firstFb(), fill:'soil'});
   else if (type === 'slab') Object.assign(o, {stype:'flat', w:44, l:84, t:5, auto:true, mode:'inner', attach:true});
   else if (['vase', 'lamp', 'cube', 'book'].includes(type)) { const side = n % 2 ? 1 : -1; o.x = side * (monFoot(m).w / 2 + 14); o.z = m.z; if (type === 'book') { o.x = 0; o.z = m.z + monFoot(m).d / 2 + 30; } }
   else if (type === 'table') { o.x = W - 45 - n * 10; o.z = D - 35; }
@@ -2443,8 +2508,8 @@ function budBuild(c, o) { // composition for one candidate, built into the curre
   if (!o.keepSite) { S.fence.on = false; if (S.surface === 'tiles') S.surface = 'paving'; S.podium = 0; }
   Object.assign(m, {form:c.form, sw:c.size[0], sh:c.size[1], st:c.size[2], autoBase:true, baseOn:true, cut:'', shelf:null, split:false, minBl:0, rot:0}, NO_CX);
   S.stone = c.stone;
-  const fb = () => S.objs.push({id:uid++, type:'flowerbed', ftype:'classic', fh:10, x:0, z:0, rot:0, w:60, l:97, auto:true, lenMode:'97', attach:true, fill:c.slab === 'cover' ? 'soil' : 'grass', pol:false, stone:null});
-  fb(); if (isDbl(c.form)) fb();
+  const fb = () => S.objs.push({id:uid++, type:'flowerbed', ftype:'classic', fh:10, x:0, z:0, rot:0, w:60, l:108, auto:true, lenMode:'std', attach:true, fill:c.slab === 'cover' ? 'soil' : 'grass', pol:false, stone:null});
+  fb(); // двойник по прайсу — один широкий цветник 100×100 или 120×120
   if (c.slab) S.objs.push({id:uid++, type:'slab', stype:'flat', w:60, l:100, t:5, auto:true, mode:c.slab, attach:true, x:0, z:0, rot:0, pol:false, stone:null});
   fitAll();
   const f = monFoot(m), zv = m.z + f.d / 2 + 20, sx = m.sw / 2 + 22;
@@ -2473,7 +2538,7 @@ async function budgetSearch(o) {
   try {
     const dv = {}, dl = {};
     for (const stone of stones) { const c0 = {form:forms[0], size:sizes[0], stone, slab:'', vases:0, lamp:0}, t0 = quote(c0)[0]; dv[stone] = quote(Object.assign({}, c0, {vases:1}))[0] - t0; dl[stone] = quote(Object.assign({}, c0, {lamp:1}))[0] - t0; }
-    for (const form of forms) for (const size of sizes) for (const stone of stones) for (const slab of ['', 'cover']) {
+    for (const form of forms) for (const size of sizes) for (const stone of stones) for (const slab of dbl ? [''] : ['', 'cover']) {
       const [t0, est] = quote({form, size, stone, slab, vases:0, lamp:0});
       for (const vases of dbl ? [0, 2] : [0, 1, 2]) for (const lamp of [0, 1]) out.push({form, size, stone, slab, vases, lamp, t:t0 + vases * dv[stone] + lamp * dl[stone], est});
       if (++n % 25 === 0) await new Promise(r => setTimeout(r, 0));
@@ -2559,6 +2624,7 @@ function bindPane() {
     if (ds.fadd !== undefined) { $('#fileIn').click(); return; }
     if (ds.fdel) { delFile(ds.fdel); return; }
     if (ds.report !== undefined) { openReport(); return; }
+    if (ds.set !== undefined) { applySet(+ds.set, ds.sp); return; }
     if (ds.mform) { modCur = +ds.mi; S.cx = null; sel = null; setForm(ds.mform); setView('front'); return; }
     if (ds.mfl) { modF = ds.mfl; renderPane(); $('#pane').scrollTop = 0; return; }
     if (ds.mok !== undefined) { modMark(+ds.mok, 'ok'); return; }
@@ -2577,7 +2643,7 @@ function bindPane() {
     else if (ds.preset) applyPreset(ds.preset);
     else if (ds.btype) { const m = mon(); if (ds.btype === 'none') m.baseOn = false; else { m.baseOn = true; m.btype = ds.btype; } commit(); }
     else if (ds.ftype) { if (ds.ftype === 'none') { S.objs = S.objs.filter(o => o.type !== 'flowerbed'); sel = null; commit(); } else if (firstFb()) { firstFb().ftype = ds.ftype; commit(); } else addObj('flowerbed', {ftype:ds.ftype}); }
-    else if (ds.stype) { const sl = S.objs.find(o => o.type === 'slab'); if (isDeco(ds.stype)) { if (!firstFb()) S.objs.push({id:uid++, type:'flowerbed', ftype:'classic', fh:10, x:0, z:0, rot:0, w:60, l:97, auto:true, lenMode:'97', attach:true, fill:'grass', pol:false, stone:null}); else if (firstFb().fill === 'soil') firstFb().fill = 'grass'; } if (ds.stype === 'none') { S.objs = S.objs.filter(o => o.type !== 'slab'); sel = null; commit(); } else if (sl) { sl.stype = ds.stype; commit(); } else addObj('slab', {stype:ds.stype}); }
+    else if (ds.stype) { const sl = S.objs.find(o => o.type === 'slab'); if (isDeco(ds.stype)) { if (!firstFb()) S.objs.push({id:uid++, type:'flowerbed', ftype:'classic', fh:10, x:0, z:0, rot:0, w:60, l:108, auto:true, lenMode:'std', attach:true, fill:'grass', pol:false, stone:null}); else if (firstFb().fill === 'soil') firstFb().fill = 'grass'; } if (ds.stype === 'none') { S.objs = S.objs.filter(o => o.type !== 'slab'); sel = null; commit(); } else if (sl) { sl.stype = ds.stype; commit(); } else addObj('slab', {stype:ds.stype}); }
     else if (ds.smode) { const sl = S.objs.find(o => o.type === 'slab'); if (sl) { sl.mode = ds.smode; sl.auto = true; commit(); } else addObj('slab', {mode:ds.smode}); }
     else if (ds.add3) { const [t, k] = ds.add3.split(':'); addObj(t, k ? (t === 'arch' ? {kind:k} : {style:k}) : {}); }
     else if (ds.addd) addDecal(ds.addd);
@@ -2599,7 +2665,7 @@ function bindPane() {
     else if (ds.photo) { photoFor = +ds.photo; $('#photoIn').click(); }
   };
   pane.addEventListener('click', onClick); props.addEventListener('click', onClick);
-  pane.addEventListener('toggle', e => { if (e.target.id === 'exBox') exOpen = e.target.open; if (e.target.id === 'cxBox') cxOpen = e.target.open; }, true);
+  pane.addEventListener('toggle', e => { if (e.target.id === 'exBox') exOpen = e.target.open; if (e.target.id === 'cxBox') cxOpen = e.target.open; if (e.target.id === 'setBox') setOpen = e.target.open; }, true);
   $('#tabs').onclick = e => { const b = e.target.closest('button'); if (b) { step = +b.dataset.s; renderPane(); $('#pane').scrollTop = 0; } };
   $('#prev').onclick = () => { if (step > 0) { step--; renderPane(); $('#pane').scrollTop = 0; } };
   $('#next').onclick = () => { if (step < SMETA_STEP) { step++; renderPane(); $('#pane').scrollTop = 0; if (step === FACADE_STEP) openFacade(); else if (fOpen) closeFacade(); } else openReq(); };
@@ -2714,7 +2780,7 @@ async function buildReport() {
     ${bTexts.length ? `<p><b>Надписи</b></p>${bTexts.map(d => `<div class="txt" style="margin-bottom:6px">${esc(d.text)}</div><p class="small" style="margin:0 0 8px">${d.cut ? 'резные буквы' : 'гравировка'}, шрифт ${esc(d.font)}, высота букв ≈ ${d.fs} см</p>`).join('')}` : ''}
     ${bPorts.length ? `<p><b>Портреты: ${bPorts.length}</b></p><div class="imgs">${bPortImgs.map((u, i) => u ? `<figure><img src="${u}" alt=""><figcaption>Фото ${i + 1}</figcaption></figure>` : '<figure><div class="small">Фото не загружено</div></figure>').join('')}</div>` : ''}
     ${bGfx.length ? `<p><b>Графика: ${bGfx.length}</b></p><div class="imgs gfxr">${bGfx.map((d, i) => `<figure>${bGfxImgs[i] ? `<img src="${bGfxImgs[i]}" alt="">` : ''}<figcaption>${esc(CAT_NAMES[d.cat] || '')} ${gfxNo(d)}</figcaption></figure>`).join('')}</div>` : ''}</div></div>` : ''}
-  <h2>Смета</h2><p class="small noprint">Менеджер может поправить любую цену прямо здесь и добавить свою позицию в любой раздел — всё сразу пересчитается и попадёт в печать.</p><table class="rest"><tbody>${gs.map(([g, a]) => `<tr class="g"><td colspan="2">${esc(g)}</td></tr>` + a.map(i => `<tr${i.ovr ? ' class="ovr"' : ''}><td>${i.xid != null ? `<input class="rin rn" data-xn="${i.xid}" value="${esc(i.n)}" aria-label="Название позиции">` : esc(i.n.replace(/ — Комплекс (№|К|со стр).*$/, ''))}</td><td class="p">${i.disc ? rub(i.p) : `${i.est && i.p ? '≈ ' : ''}<input class="rin rp" type="number" min="0" step="100" ${i.xid != null ? `data-xp="${i.xid}"` : `data-ovr="${esc(i.n)}"`} value="${Math.round(i.p)}" aria-label="Цена"><span class="noprint"> ₽</span><span class="pv">${i.p ? rub(i.p) : 'уточняется'}</span>`}${i.ovr ? ` <button class="lnk noprint" data-ovrx="${esc(i.n)}" title="Вернуть цену по прайсу">↺</button>` : ''}${i.xid != null ? ` <button class="lnk noprint" data-xdel="${i.xid}" title="Удалить">✕</button>` : ''}</td></tr>`).join('') + (g === 'Скидка' ? '' : `<tr class="noprint"><td colspan="2"><button class="lnk" data-xadd="${esc(g)}">+ позиция в «${esc(g)}»</button></td></tr>`)).join('')}</tbody>
+  <h2>Смета</h2><p class="small noprint">Менеджер может поправить любую цену прямо здесь и добавить свою позицию в любой раздел — всё сразу пересчитается и попадёт в печать.</p><table class="rest"><tbody>${gs.map(([g, a]) => `<tr class="g"><td colspan="2">${esc(g)}</td></tr>` + a.map(i => `<tr${i.ovr ? ' class="ovr"' : ''}><td>${i.xid != null ? `<input class="rin rn" data-xn="${i.xid}" value="${esc(i.n)}" aria-label="Название позиции">` : esc(cleanN(i.n))}</td><td class="p">${i.disc ? rub(i.p) : `${i.est && i.p ? '≈ ' : ''}<input class="rin rp" type="number" min="0" step="100" ${i.xid != null ? `data-xp="${i.xid}"` : `data-ovr="${esc(i.n)}"`} value="${Math.round(i.p)}" aria-label="Цена"><span class="noprint"> ₽</span><span class="pv">${i.p ? rub(i.p) : 'уточняется'}</span>`}${i.ovr ? ` <button class="lnk noprint" data-ovrx="${esc(i.n)}" title="Вернуть цену по прайсу">↺</button>` : ''}${i.xid != null ? ` <button class="lnk noprint" data-xdel="${i.xid}" title="Удалить">✕</button>` : ''}</td></tr>`).join('') + (g === 'Скидка' ? '' : `<tr class="noprint"><td colspan="2"><button class="lnk" data-xadd="${esc(g)}">+ позиция в «${esc(g)}»</button></td></tr>`)).join('')}</tbody>
   <tfoot><tr><td>Итого без установки</td><td class="p">${anyEst ? '≈ ' : ''}${rub(tot)}</td></tr></tfoot></table>
   <p class="small">Цены по прайсу мастерской. ${anyEst ? '«≈» — ориентировочная цена: нестандартный размер, форма или камень, уточняется у менеджера. ' : ''}Установка, доставка, фундамент и демонтаж в смету не входят.</p>
   ${sec('Пожелания клиента', c.wish ? `<div class="txt">${esc(c.wish)}</div>` : '')}
@@ -2834,7 +2900,7 @@ $('#reqForm').addEventListener('submit', e => {
   e.preventDefault(); const gs = priceItems(), m = mon(), c = cl(); c.name = $('#rName').value; c.phone = $('#rPhone').value; c.wish = $('#rCom').value; saveClient();
   const lines = ['Заявка с конструктора памятника', `Имя: ${c.name || '—'}`, `Телефон: ${c.phone || '—'}`, ...(c.contact ? [`Связь: ${c.contact}`] : []), ...(c.place ? [`Кладбище, участок: ${c.place}`] : []), ...(c.date ? [`Срок: ${c.date}`] : []), `Пожелания: ${c.wish || '—'}`, ...(c.note ? [`Примечания: ${c.note}`] : []), '',
     `Участок: ${S.plot.w}×${S.plot.d} см. Основной камень: ${stone().n} (${stone().c}). ${cxCur() ? cxCur().C.name + ', ' + cxCur().V.lab + '.' : 'Модель стелы: ' + formTxt(m.form) + '.'}`, ''];
-  for (const [g, a] of gs) { lines.push(g + ':'); a.forEach(i => lines.push(`  ${i.n} — ${i.est ? '≈ ' : ''}${rub(i.p)}`)); }
+  for (const [g, a] of gs) { lines.push(g + ':'); a.forEach(i => lines.push(`  ${cleanN(i.n)} — ${i.est ? '≈ ' : ''}${rub(i.p)}`)); }
   lines.push('', `Итого без установки: ${rub(totalOf(gs))}`);
   const txt = S.decals.filter(d => d.kind === 'text').map(d => d.text.replace(/\n/g, ' / ')).concat((S.back || []).filter(d => d.kind === 'text').map(d => 'сзади: ' + d.text.replace(/\n/g, ' / ')));
   if (txt.length) lines.push('', 'Надписи: ' + txt.join(' | '));
@@ -2876,7 +2942,7 @@ function applyTypeK() {
   P.typeK = P.typeK || {};
   for (const [g, list] of [['base', BASE_T], ['fb', FB_T], ['slab', SLAB_T]]) { P.typeK[g] = P.typeK[g] || {}; for (const t of list) { if (P.typeK[g][t[0]] === undefined) P.typeK[g][t[0]] = t[2]; t[2] = +P.typeK[g][t[0]] || 0; } }
   if (P.decoK === undefined) P.decoK = 1.25;
-  if (!P.genCut) P.genCut = [0, 1200, 1800, 2500];
+  if (!P.genCut) P.genCut = [0, 0, 0, 0];
   if (!P.fenceM) P.fenceM = {o1:6000, o2:7500, o3:9000, o4:16000, o5:9000};
   if (P.arcBenchK === undefined) P.arcBenchK = 1.4;
   if (!P.exCarve) P.exCarve = [4500, 5500];
@@ -2885,7 +2951,7 @@ function applyTypeK() {
   if (!P.fbSticks) P.fbSticks = [[50, 3000], [60, 3000], [70, 3000], [100, 5200], [120, 5800], [130, 7000]];
   if (!P.pylons) P.pylons = [[120, 20, 8, 63000], [140, 25, 8, 71000], [140, 40, 8, 101000], [170, 40, 8, 106000]];
   if (!P.pyl2) { P.pyl2 = 1; for (const e of [[65, 10, 15, 34500], [75, 10, 15, 43000]]) if (!P.pylons.some(q => q[0] === e[0] && q[1] === e[1])) P.pylons.push(e); }
-  if (!P.stoneExact) P.stoneExact = {ua_leznik:{stela:{'80x40x5':55000, '90x45x5':62000}, slab:{'100x50x5':68000, '120x60x5':103000}, base:{'100x15x15':85000}}, ua_pokost:{stela:{'80x40x5':27000, '90x45x5':38000}, slab:{'120x60x5':70000}}};
+  if (!P.stoneExact && !(P.pver >= 7)) P.stoneExact = {ua_leznik:{stela:{'80x40x5':55000, '90x45x5':62000}, slab:{'100x50x5':68000, '120x60x5':103000}, base:{'100x15x15':85000}}, ua_pokost:{stela:{'80x40x5':27000, '90x45x5':38000}, slab:{'120x60x5':70000}}};
   for (const [id, kb] of [['ua_leznik', 3.5], ['ua_pokost', 2]]) { const s = P.stones.find(x => x.id === id); if (s && s.kb == null) s.kb = kb; }
   for (const s of P.stones) if (s.cv == null) s.cv = ['ua_gabbro', 'ru_karel', 'in_black', 'crumb'].includes(s.id) ? 0 : 1;
   if ((P.pver || 0) < 3) { // прайс январь 2026: цветные = лезник, портреты, рубленая буква, графика
@@ -2901,9 +2967,32 @@ function applyTypeK() {
     const L = P.stoneExact.ua_leznik = P.stoneExact.ua_leznik || {}; L.base = Object.assign({'65x15x10':34500, '75x15x10':43000}, L.base || {});
   }
   if (P.pver < 5) { P.pver = 5; if (P.engr && (P.engr.paintLetter === undefined || P.engr.paintLetter === 15)) P.engr.paintLetter = 0; }
-  if (P.cutHole === undefined) P.cutHole = 9000;
-  if (!P.metalBench) P.metalBench = [{n:'Лавка кованая с деревом, 120 см', l:120, p:18000}, {n:'Лавка кованая с деревом, 150 см', l:150, p:22000}];
-  P.archP = Object.assign({colM:16000, roundK:1.6, lintelM:18000, archM:42000, kiotTop:38000, balM:16000, pillarM:14000, crossM:26000}, P.archP || {});
+  if (P.cutHole === undefined) P.cutHole = 0;
+  if (!P.metalBench) P.metalBench = [{n:'Лавка кованая с деревом, 120 см', l:120, p:0}, {n:'Лавка кованая с деревом, 150 см', l:150, p:0}];
+  P.archP = Object.assign({colM:0, roundK:1.6, lintelM:0, archM:0, kiotTop:0, balM:0, pillarM:0, crossM:0}, P.archP || {});
+  if (!P.crosses) P.crosses = [[80, 40, 8, 80000], [100, 50, 8, 95000], [120, 60, 8, 125000], [140, 60, 8, 150000]]; // К7–К10
+  if (!P.crossesG) P.crossesG = [[80, 40, 8, 29800], [120, 60, 8, 58000]]; // №12, К12
+  if (!P.red) P.red = [[80, 40, 5, 53000], [90, 45, 5, 62000], [100, 50, 5, 68000], [120, 60, 5, 103000], [90, 20, 5, 33000], [100, 20, 5, 39000]];   // красные строки: промежуток, надгробная плита
+  if (!P.redB) P.redB = [[100, 15, 15, 85000], [25, 12, 15, 22500], [12, 12, 5, 9000]];   // красные строки: подставка, пятаки
+  if (P.pver < 6) { // полная сверка с прайсом января 2026: убираем всё, чего в нём нет
+    P.pver = 6; const z = (o, k, v) => { if (o && o[k] === v) o[k] = 0; };
+    if (P.carve && P.carve.k0 && P.carve.k0[0] === 14000) P.carve.k0 = [0, 0];
+    z(P, 'doubleSurcharge', 7000); z(P, 'cutHole', 9000); if (P.decoK === 1.25) P.decoK = 1; if (P.arcBenchK === 1.4) P.arcBenchK = 1;
+    P.stela = P.stela.filter(e => !(e.h === 180 && e.w === 80 && e.t === 10 && e.p === 272000));
+    if (P.flowerbeds && !P.flowerbeds.some(e => e.l === 100 && e.w === 60)) { const i = P.flowerbeds.findIndex(e => e.l === 100 && e.w === 50); if (i >= 0) P.flowerbeds.splice(i + 1, 0, {l:100, w:60, p:P.flowerbeds[i].p}); }
+    [1200, 1800, 2500].forEach((v, i) => z(P.genCut, i + 1, v));
+    for (const [k, v] of Object.entries({colM:16000, lintelM:18000, archM:42000, kiotTop:38000, balM:16000, pillarM:14000, crossM:26000})) z(P.archP, k, v);
+    for (const [k, v] of Object.entries({o1:6000, o2:7500, o3:9000, o4:16000, o5:9000})) z(P.fenceM, k, v);
+    for (const b of P.metalBench) { if (b.p === 18000 || b.p === 22000) b.p = 0; }
+    const TK = {base:{chamfer:0.05, round:0.1, trap:0.15, roof:0.15, step:0.3, pots:0.8}, fb:{open:-0.15, chamfer:0.1, round:0.2, arch:0.3}, slab:{chamfer:0.05, pillow:0.3, roof:0.25, steps:0.3, tilted:0.15}};
+    for (const g in TK) for (const k in TK[g]) z((P.typeK || {})[g], k, TK[g][k]);
+    for (const [g, list] of [['base', BASE_T], ['fb', FB_T], ['slab', SLAB_T]]) for (const t of list) t[2] = +P.typeK[g][t[0]] || 0;
+    for (const e of [[120, 30, 8, 72000], [85, 10, 15, 45000], [95, 10, 15, 47000]]) if (!P.pylons.some(q => q[0] === e[0] && q[1] === e[1])) P.pylons.push(e);
+  }
+  if (P.pver < 7) { // все цветные камни — как выделено красным
+    P.pver = 7; delete P.stoneExact;
+    for (const [h, w, was, now] of [[120, 20, 63000, 66000], [140, 25, 71000, 74000], [140, 40, 101000, 104000]]) { const e = P.pylons.find(q => q[0] === h && q[1] === w && q[3] === was); if (e) e[3] = now; }
+  }
 }
 applyTypeK();
 const DEFAULT_P = JSON.parse(JSON.stringify(P)); delete DEFAULT_P.pver; // сохранённые раньше цены без отметки версии получат правки прайса января 2026
@@ -2928,9 +3017,13 @@ const PSECT = [
   ['Подставки (тумбы)', 'base', [['l', 'Длина'], ['w', 'Ширина'], ['h', 'Высота'], ['p', 'Цена, ₽']], {l:60, w:20, h:15, p:0}],
   ['Цветники', 'flowerbeds', [['l', 'Длина'], ['w', 'Ширина'], ['p', 'Цена, ₽']], {l:100, w:50, p:0}],
   ['Надгробные плиты', 'plates', [['l', 'Длина'], ['w', 'Ширина'], ['t', 'Толщина'], ['p', 'Цена, ₽']], {l:100, w:50, t:5, p:0}],
-  ['Камни (цветной = 1: цена как у лезника)', 'stones', [['n', 'Название', 1], ['c', 'Страна', 1], ['cv', 'Цветной (1/0)'], ['k', 'Коэф. (вазы, мелочь)'], ['kb', 'Коэф. (стела, плита, тумба)']], null],
+  ['Камни (цветной = 1: цена как у лезника)', 'stones', [['n', 'Название', 1], ['c', 'Страна', 1], ['cv', 'Цветной (1/0)'], ['k', 'Коэф. мелочи (не для цветных)'], ['kb', 'Коэф. стелы, плиты (не для цветных)']], null],
   ['Цветник — палки 10×8 (2 боковые + передняя снаружи во всю ширину + задняя между боковыми)', 'fbSticks', [['0', 'Длина, см'], ['1', 'Цена, ₽']], [80, 0]],
-  ['Пилоны (цветной камень)', 'pylons', [['0', 'Высота'], ['1', 'Ширина'], ['2', 'Толщина'], ['3', 'Цена, ₽']], [100, 20, 8, 0]],
+  ['Цветной камень: стелы и плиты (красные строки прайса)', 'red', [['0', 'Длина'], ['1', 'Ширина'], ['2', 'Толщина'], ['3', 'Цена, ₽']], [100, 50, 8, 0]],
+  ['Цветной камень: подставки, пятаки (красные строки прайса)', 'redB', [['0', 'Длина'], ['1', 'Ширина'], ['2', 'Высота'], ['3', 'Цена, ₽']], [60, 20, 15, 0]],
+  ['Пилоны и промежутки (красные строки прайса)', 'pylons', [['0', 'Высота'], ['1', 'Ширина'], ['2', 'Толщина'], ['3', 'Цена, ₽']], [100, 20, 8, 0]],
+  ['Кресты из цветного камня (комплексы К7–К10)', 'crosses', [['0', 'Высота'], ['1', 'Ширина'], ['2', 'Толщина'], ['3', 'Цена, ₽']], [100, 50, 8, 0]],
+  ['Кресты из габбро (комплексы №12, К12)', 'crossesG', [['0', 'Высота'], ['1', 'Ширина'], ['2', 'Толщина'], ['3', 'Цена, ₽']], [100, 50, 8, 0]],
   ['Вазы', 'vases', [['n', 'Название', 1], ['h', 'Высота'], ['p', 'Цена, ₽']], {n:'Ваза', h:30, p:0}],
   ['Лампадки', 'lamps', [['n', 'Название', 1], ['p', 'Цена, ₽']], {n:'Лампадка', p:0}],
   ['Кубики', 'cubes', [['s', 'Размер', 1], ['p', 'Цена, ₽']], {s:'20/20/20', p:0}],
@@ -2940,7 +3033,7 @@ const PSECT = [
   ['Столбики ограды', 'posts', [['n', 'Название', 1], ['p', 'Цена, ₽']], null]
 ];
 const PSINGLE = [
-  ['Отдельные цены', [['doubleSurcharge', 'Доплата за двойную стелу'], ['ball', 'Шар на столбик'], ['tileM2', 'Плитка (Индия), за м²'], ['mountPlate', 'Плиты установочные 2 шт. 195×130'], ['fancyLeg.table', 'Фигурная ножка стола'], ['fancyLeg.bench', 'Фигурная ножка лавки'], ['polish.stela', 'Полировка фасок: стела'], ['polish.base', 'Полировка фасок: тумба'], ['polish.flowerbed', 'Полировка фасок: цветник'], ['polish.slab', 'Полировка фасок: плита']]],
+  ['Отдельные цены', [['doubleSurcharge', 'Доплата за двойную стелу (в прайсе нет)'], ['ball', 'Шар на столбик'], ['tileM2', 'Плитка (Индия), за м²'], ['mountPlate', 'Плиты установочные 2 шт. 195×130'], ['fancyLeg.table', 'Фигурная ножка стола'], ['fancyLeg.bench', 'Фигурная ножка лавки'], ['polish.stela', 'Полировка фасок: стела'], ['polish.base', 'Полировка фасок: тумба'], ['polish.flowerbed', 'Полировка фасок: цветник'], ['polish.slab', 'Полировка фасок: плита']]],
   ['Оформление', [['engr.portrait', 'Портрет'], ['engr.bust', 'Бюст'], ['engr.full', 'Полный рост'], ['engr.color', 'Цветной портрет'], ['engr.metrika', 'Метрика (ФИО и даты)'], ['engr.letter', 'Текст, 1 буква'], ['engr.cutLetter', 'Резная (рубленая) буква']]],
   ['Новые формы без резьбы: фигурная резка', [['genCut.0', 'Прямой верх'], ['genCut.1', 'Простая фигура'], ['genCut.2', 'Волна, двойная арка'], ['genCut.3', 'Капля, пламя, сердце']]],
   ['Скульптурные и литые модели (цена стелы целиком, 0 — «по запросу»)', Object.keys(SH).filter(f => SH[f].nm).map(f => ['nmPrice.' + f, nmTitle(f)])],
